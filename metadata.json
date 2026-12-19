@@ -1,0 +1,8 @@
+{
+  "name": "محمد elg",
+  "description": "موقع محمد elg — العب كرة قدم مصغّرة ثلاثية الأبعاد 11 ضد 11 في المتصفح ضد الكمبيوتر أو ضد صديق مع ركلات الترجيح.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
