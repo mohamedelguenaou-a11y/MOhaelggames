@@ -1,169 +1,284 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>THE LAST NIGHT — Psychological Survival Horror</title>
-  <meta name="description" content="First-person 3D psychological survival horror game set in Blackwood Village and Saint Mary Orphanage (2026 / 1998)." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>THE LAST NIGHT — الليلة الأخيرة</title>
+  <meta name="description" content="لعبة رعب وبقاء ثلاثية الأبعاد من منظور الشخص الأول داخل قرية وادي الظلال — 8 فصول متصلة و3 نهايات مختلفة." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@400;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div id="canvas-wrap" aria-label="3D game viewport"></div>
+  <div id="canvas-wrap" aria-label="مشهد اللعبة ثلاثي الأبعاد"></div>
   <div id="film-grain" aria-hidden="true"></div>
+  <div id="lightning-flash" aria-hidden="true"></div>
   <div id="damage-vignette" aria-hidden="true"></div>
 
-  <!-- Title Screen (Live 3D Backdrop) -->
-  <section id="title-screen" class="overlay title-overlay" role="dialog" aria-label="THE LAST NIGHT Title Screen">
+  <!-- القائمة الرئيسية -->
+  <section id="title-screen" class="overlay title-overlay" role="dialog" aria-label="القائمة الرئيسية - الليلة الأخيرة">
+    <div class="title-bg-art" aria-hidden="true"></div>
+    <div class="title-scrim" aria-hidden="true"></div>
     <div class="title-card">
-      <p class="studio-mark">moha elg</p>
-      <p class="eyebrow">Blackwood Village · 2026 · 30 Min Experience</p>
-      <h1 class="game-title">THE LAST NIGHT</h1>
+      <p class="eyebrow">قرية وادي الظلال · تجربة رعب وبقاء · 8 فصول</p>
+      <h1 class="game-title" dir="ltr">THE LAST NIGHT</h1>
+      <p class="game-subtitle-ar">الليلة الأخيرة</p>
       <p class="title-copy">
-        Twenty-eight years after the 1998 disappearance at Saint Mary Orphanage, an anonymous letter lures Adam Carter back to Blackwood. Five chapters. Thirty minutes. One buried secret.
+        بعد ثماني عشرة سنة من اختفاء سكان قرية وادي الظلال في ليلة ممطرة، يتلقى آدم رسالة غريبة من أخيه المفقود يوسف:
+        <br />
+        <span class="title-quote">«إذا وصلت إليك هذه الرسالة، فلا تأتِ إلى المنزل بعد منتصف الليل... مهما سمعت صوتي.»</span>
       </p>
-      <div class="title-actions">
-        <button id="btn-new-game" type="button" class="btn-primary">New Game</button>
-        <button id="btn-continue" type="button" class="btn-secondary" disabled>Continue Save</button>
-        <button id="btn-chapters" type="button" class="btn-secondary">Chapters</button>
-      </div>
-      <div class="controls-strip">
-        <span><strong>WASD</strong> Move</span>
-        <span aria-hidden="true">·</span>
-        <span><strong>Mouse / Arrows</strong> Look</span>
-        <span aria-hidden="true">·</span>
-        <span><strong>Shift</strong> Run</span>
-        <span aria-hidden="true">·</span>
-        <span><strong>C</strong> Crouch</span>
-        <span aria-hidden="true">·</span>
-        <span><strong>F</strong> Flashlight</span>
-        <span aria-hidden="true">·</span>
-        <span><strong>E</strong> Interact</span>
-        <span aria-hidden="true">·</span>
-        <span><strong>I / Tab</strong> Inventory</span>
-      </div>
+      <nav class="title-menu" aria-label="خيارات القائمة">
+        <button id="btn-new-game" type="button" class="btn-primary">ابدأ لعبة جديدة</button>
+        <button id="btn-continue" type="button" class="btn-secondary" disabled>متابعة اللعبة</button>
+        <button id="btn-chapters" type="button" class="btn-secondary">اختيار الفصل</button>
+        <button id="btn-settings" type="button" class="btn-secondary">الإعدادات</button>
+        <button id="btn-controls" type="button" class="btn-secondary">التحكم</button>
+        <button id="btn-about" type="button" class="btn-secondary">حول اللعبة</button>
+        <button id="btn-exit" type="button" class="btn-ghost">خروج</button>
+      </nav>
     </div>
   </section>
 
-  <!-- Minimal In-Game HUD -->
+  <!-- واجهة اللعب (HUD) -->
   <div id="hud" class="hidden" aria-live="polite">
-    <div class="hud-top-left">
-      <div id="chapter-label" class="chapter-label mono">Chapter 1 · THE ARRIVAL</div>
-      <div id="zone-name" class="zone-name">Blackwood Village</div>
-      <div id="zone-sub" class="zone-sub">Outskirts — 2026</div>
-      <p id="objective-text" class="objective-text">Inspect the abandoned car and enter Saint Mary Orphanage.</p>
-    </div>
-
     <div class="hud-top-right">
-      <button id="btn-inventory" type="button" class="hud-btn">Inventory (I)</button>
-      <button id="btn-mute" type="button" class="hud-btn">Audio: On</button>
-      <button id="btn-pause" type="button" class="hud-btn">Pause (Esc)</button>
+      <div id="chapter-label" class="chapter-label">الفصل الأول · الطريق المظلم</div>
+      <div id="zone-name" class="zone-name">الطريق الجبلي المظلم</div>
+      <p id="objective-text" class="objective-text">اقرأ رسالة الهاتف على لوحة السيارة، ثم اضغط E للخروج.</p>
     </div>
 
-    <div class="hud-bottom-left">
+    <div class="hud-top-left">
+      <button id="btn-map" type="button" class="hud-btn">الخريطة (M)</button>
+      <button id="btn-hint" type="button" class="hud-btn">تلميح (H)</button>
+      <button id="btn-inventory" type="button" class="hud-btn">الحقيبة (I)</button>
+      <button id="btn-mute" type="button" class="hud-btn">الصوت: مفعل</button>
+      <button id="btn-pause" type="button" class="hud-btn">إيقاف (Esc)</button>
+    </div>
+
+    <div class="hud-bottom-right">
       <div class="meter">
         <div class="meter-head">
-          <span>Flashlight</span>
+          <span>المصباح اليدوي</span>
           <span id="battery-val" class="mono">100%</span>
         </div>
         <div class="meter-track"><div id="battery-bar" class="meter-fill battery"></div></div>
       </div>
       <div class="meter">
-        <div class="meter-head"><span>Stamina</span></div>
+        <div class="meter-head"><span>اللياقة</span></div>
         <div class="meter-track"><div id="stamina-bar" class="meter-fill stamina"></div></div>
       </div>
       <div class="meter">
-        <div class="meter-head"><span>Composure</span></div>
+        <div class="meter-head"><span>الهدوء النفسي</span></div>
         <div class="meter-track"><div id="sanity-bar" class="meter-fill sanity"></div></div>
       </div>
     </div>
 
-    <div class="hud-bottom-right">
-      <span class="mono fuse-label">Evidence: <strong id="evidence-count">0 / 6</strong></span>
+    <div class="hud-bottom-left-stats">
+      <span class="stat-text">الأدلة: <strong id="evidence-count" class="mono">0 / 8</strong></span>
       <span class="sep" aria-hidden="true">·</span>
-      <span class="mono fuse-label">Fuses: <strong id="fuse-count">0 / 3</strong></span>
+      <span class="stat-text">الساعة: <strong class="mono time-frozen">03:17</strong></span>
     </div>
 
-    <!-- Auto-shown Touch Controls (visible automatically on mobile/touch devices) -->
-    <div id="touch-controls" aria-label="Touch controls">
-      <div id="touch-joystick" class="touch-joystick" role="application" aria-label="Movement joystick">
+    <!-- أزرار اللمس للهاتف -->
+    <div id="touch-controls" aria-label="التحكم باللمس">
+      <div id="touch-joystick" class="touch-joystick" role="application" aria-label="عصا الحركة">
         <div id="touch-stick" class="touch-stick"></div>
       </div>
-
       <div class="touch-actions">
-        <button id="tbtn-interact" type="button" class="touch-btn touch-interact" aria-label="Interact">E<span>Use</span></button>
-        <button id="tbtn-flash" type="button" class="touch-btn touch-flash" aria-label="Flashlight">F<span>Light</span></button>
-        <button id="tbtn-run" type="button" class="touch-btn" aria-label="Run">Run</button>
-        <button id="tbtn-crouch" type="button" class="touch-btn" aria-label="Crouch">Crouch</button>
+        <button id="tbtn-interact" type="button" class="touch-btn touch-interact" aria-label="تفاعل">E<span>تفاعل</span></button>
+        <button id="tbtn-flash" type="button" class="touch-btn touch-flash" aria-label="مصباح">F<span>مصباح</span></button>
+        <button id="tbtn-run" type="button" class="touch-btn" aria-label="ركض">ركض</button>
+        <button id="tbtn-crouch" type="button" class="touch-btn" aria-label="انحناء">انحناء</button>
       </div>
     </div>
   </div>
 
-  <!-- Center Crosshair & Context Prompt -->
+  <!-- مؤشر التصويب ورسائل التفاعل -->
   <div id="crosshair" class="hidden" aria-hidden="true"></div>
   <div id="interact-prompt" aria-live="polite"><span id="interact-text"></span></div>
   <div id="toast-box" aria-live="polite"></div>
   <div id="subtitle-bar" aria-live="polite"></div>
 
-  <!-- Cinematic Chapter Title Card -->
+  <!-- بطاقة عنوان الفصل السينمائية -->
   <div id="chapter-card" aria-live="polite">
-    <div id="chapter-card-kicker" class="mono chapter-card-kicker">CHAPTER 1 · 5 MIN</div>
-    <div id="chapter-card-title" class="chapter-card-title">THE ARRIVAL</div>
+    <div id="chapter-card-kicker" class="chapter-card-kicker">الفصل الأول · 6 دقائق</div>
+    <div id="chapter-card-title" class="chapter-card-title">الطريق المظلم</div>
   </div>
 
-  <!-- 5-Chapter Overview Modal -->
-  <section id="modal-chapters" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Game Chapters">
+  <!-- نافذة اختيار الفصل (8 فصول قابلة للعب) -->
+  <section id="modal-chapters" class="overlay hidden" role="dialog" aria-modal="true" aria-label="اختيار الفصل">
     <div class="panel chapters-panel">
-      <h2 class="panel-title">Five Chapters — 30 Minutes</h2>
-      <p class="panel-meta">Two different endings unlock depending on the Evidence files you uncover.</p>
-      <div id="chapters-list" class="chapters-list"></div>
+      <h2 class="panel-title">اختيار الفصل — 8 فصول متصلة</h2>
+      <p class="panel-meta">يمكنك البدء مباشرة من أي فصل لاستكشاف وادي الظلال، وتُحفظ الأدلة تلقائياً.</p>
+      <div id="chapters-list" class="chapters-grid"></div>
       <div class="panel-actions">
-        <button id="btn-chapters-close" type="button" class="btn-primary">Close</button>
+        <button id="btn-chapters-close" type="button" class="btn-secondary">إغلاق</button>
       </div>
     </div>
   </section>
 
-  <!-- Document Reader Modal -->
+  <!-- نافذة الإعدادات -->
+  <section id="modal-settings" class="overlay hidden" role="dialog" aria-modal="true" aria-label="الإعدادات">
+    <div class="panel settings-panel">
+      <h2 class="panel-title">الإعدادات</h2>
+      <p class="panel-meta">يتم حفظ جميع الإعدادات تلقائياً على جهازك.</p>
+      <div class="settings-grid">
+        <div class="setting-row">
+          <label>جودة الرسومات</label>
+          <div class="segmented" id="set-quality">
+            <button type="button" data-val="low">LOW</button>
+            <button type="button" data-val="medium">MEDIUM</button>
+            <button type="button" data-val="ultra" class="active">ULTRA</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label>جودة الظلال</label>
+          <div class="segmented" id="set-shadows">
+            <button type="button" data-val="off">إيقاف</button>
+            <button type="button" data-val="medium">متوسطة</button>
+            <button type="button" data-val="high" class="active">عالية</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="set-sens">حساسية الكاميرا (<span id="val-sens" class="mono">1.0</span>)</label>
+          <input id="set-sens" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
+        </div>
+        <div class="setting-row">
+          <label for="set-master">الصوت العام (<span id="val-master" class="mono">82%</span>)</label>
+          <input id="set-master" type="range" min="0" max="100" step="2" value="82" />
+        </div>
+        <div class="setting-row">
+          <label for="set-music">الموسيقى والتوتر (<span id="val-music" class="mono">65%</span>)</label>
+          <input id="set-music" type="range" min="0" max="100" step="2" value="65" />
+        </div>
+        <div class="setting-row">
+          <label for="set-sfx">المؤثرات الصوتية (<span id="val-sfx" class="mono">85%</span>)</label>
+          <input id="set-sfx" type="range" min="0" max="100" step="2" value="85" />
+        </div>
+        <div class="setting-row">
+          <label>حجم واجهة المستخدم</label>
+          <div class="segmented" id="set-uiscale">
+            <button type="button" data-val="small">صغير</button>
+            <button type="button" data-val="normal" class="active">عادي</button>
+            <button type="button" data-val="large">كبير</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label>إعدادات الهاتف والكمبيوتر</label>
+          <div class="segmented" id="set-touch">
+            <button type="button" data-val="auto" class="active">تلقائي</button>
+            <button type="button" data-val="on">إظهار اللمس</button>
+            <button type="button" data-val="off">كمبيوتر فقط</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-settings-close" type="button" class="btn-primary">حفظ وإغلاق</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- نافذة التحكم -->
+  <section id="modal-controls" class="overlay hidden" role="dialog" aria-modal="true" aria-label="التحكم">
+    <div class="panel info-panel">
+      <h2 class="panel-title">التحكم</h2>
+      <div class="info-list">
+        <div class="info-item"><strong>الكمبيوتر (لوحة المفاتيح والماوس):</strong> WASD حركة · الماوس أو الأسهم للتدوير · Shift ركض · C انحناء · F المصباح اليدوي · E تفاعل · I الحقيبة · M الخريطة · H تلميح · Esc إيقاف مؤقت.</div>
+        <div class="info-item"><strong>الهاتف والشاشة اللمسية:</strong> استخدم عصا التحكم على اليسار للمشي، واسحب الشاشة لتدوير الكاميرا، واستعمل أزرار تفاعل ومصباح وركض وانحناء على اليمين.</div>
+        <div class="info-item"><strong>يد التحكم (Gamepad):</strong> العصا اليسرى للحركة · اليمنى للكاميرا · A/X تفاعل · X/□ مصباح · B/○ انحناء · Y/△ حقيبة · RT/RB ركض · Start إيقاف مؤقت.</div>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-controls-close" type="button" class="btn-primary">فهمت</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- نافذة حول اللعبة والشخصيات -->
+  <section id="modal-about" class="overlay hidden" role="dialog" aria-modal="true" aria-label="حول اللعبة">
+    <div class="panel info-panel">
+      <h2 class="panel-title">حول اللعبة والشخصيات</h2>
+      <p class="panel-meta">THE LAST NIGHT — الليلة الأخيرة · تجربة رعب وبقاء نفسية داخل وادي الظلال</p>
+      <div class="doc-body">
+        <p>قبل ثماني عشرة سنة، انقطعت الكهرباء عن قرية مغربية جبلية اسمها «وادي الظلال» وتوقفت جميع الساعات عند <strong>03:17</strong>، ثم اختفى السكان في ظروف غامضة. تلعب بدور <strong>آدم</strong> في رحلة ليلية من 8 فصول متصلة لكشف مصير أخيه يوسف.</p>
+        <div id="characters-list" class="char-list"></div>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-about-close" type="button" class="btn-primary">إغلاق</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- نافذة الهاتف (رسالة يوسف في الفصل الأول) -->
+  <section id="modal-phone" class="overlay hidden" role="dialog" aria-modal="true" aria-label="هاتف آدم">
+    <div class="phone-frame">
+      <div class="phone-status">
+        <span class="mono">03:17</span>
+        <span class="phone-nosig">لا توجد إشارة</span>
+      </div>
+      <div class="phone-header">رسالة جديدة · <strong>يوسف</strong></div>
+      <div class="phone-bubble">
+        «إذا وصلت إليك هذه الرسالة، فلا تأتِ إلى المنزل بعد منتصف الليل... مهما سمعت صوتي.»
+      </div>
+      <p class="phone-hint">المحرّك توقف فجأة وسط الطريق المظلم. اضغط على إغلاق ثم اخرج من السيارة (E).</p>
+      <button id="btn-phone-close" type="button" class="btn-primary phone-btn">إغلاق الهاتف</button>
+    </div>
+  </section>
+
+  <!-- نافذة قراءة الوثائق والمذكرات -->
   <section id="modal-doc" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="doc-title">
     <div class="panel doc-panel">
-      <h2 id="doc-title" class="panel-title">Document</h2>
+      <h2 id="doc-title" class="panel-title">وثيقة</h2>
       <p id="doc-meta" class="panel-meta"></p>
       <div id="doc-body" class="doc-body"></div>
       <div class="panel-actions">
-        <button id="btn-doc-close" type="button" class="btn-primary">Close</button>
+        <button id="btn-doc-close" type="button" class="btn-primary">إغلاق</button>
       </div>
     </div>
   </section>
 
-  <!-- Inventory Modal -->
-  <section id="modal-inv" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Inventory">
+  <!-- نافذة الحقيبة والمخزون -->
+  <section id="modal-inv" class="overlay hidden" role="dialog" aria-modal="true" aria-label="الحقيبة">
     <div class="panel inv-panel">
-      <h2 class="panel-title">Inventory &amp; Case Notes</h2>
+      <h2 class="panel-title">الحقيبة والمذكرات</h2>
+      <p class="panel-meta">الأدلة المكتشفة: <span id="inv-ev-text" class="mono">0 / 8</span> · البطاريات الاحتياطية: <span id="inv-bat-count" class="mono">0</span></p>
       <div class="inv-grid">
         <div>
-          <h3 class="inv-heading">Carried Items</h3>
+          <h3 class="inv-heading">المقتنيات والمفاتيح</h3>
           <div id="inv-items" class="inv-list"></div>
+          <button id="btn-use-battery" type="button" class="btn-secondary inv-bat-btn" disabled>استخدام بطارية مصباح (+48%)</button>
         </div>
         <div>
-          <h3 class="inv-heading">Recovered Documents</h3>
+          <h3 class="inv-heading">الوثائق والتسجيلات</h3>
           <div id="inv-docs" class="inv-list"></div>
         </div>
       </div>
       <div class="panel-actions">
-        <button id="btn-inv-close" type="button" class="btn-primary">Resume</button>
+        <button id="btn-inv-close" type="button" class="btn-primary">متابعة اللعب</button>
       </div>
     </div>
   </section>
 
-  <!-- Director's Wall Safe Keypad Modal -->
-  <section id="modal-safe" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Wall Safe Keypad">
+  <!-- نافذة الخريطة البسيطة -->
+  <section id="modal-map" class="overlay hidden" role="dialog" aria-modal="true" aria-label="خريطة وادي الظلال">
+    <div class="panel map-panel">
+      <h2 class="panel-title">خريطة وادي الظلال</h2>
+      <p class="panel-meta">الموقع الحالي: <strong id="map-zone-text">الطريق الجبلي المظلم</strong></p>
+      <canvas id="map-canvas" width="420" height="460"></canvas>
+      <div class="panel-actions">
+        <button id="btn-map-close" type="button" class="btn-primary">إغلاق</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- لوحة مفاتيح الباب (شيفرة 0317) -->
+  <section id="modal-safe" class="overlay hidden" role="dialog" aria-modal="true" aria-label="لوحة الأرقام">
     <div class="panel safe-panel">
-      <h2 class="panel-title">Director's Wall Safe</h2>
-      <p id="safe-msg" class="panel-meta">Enter the 4-digit 1998 incident time.</p>
-      <div id="safe-display" class="safe-display mono">----</div>
-      <div class="keypad">
+      <h2 class="panel-title">قفل غرفة الحجر</h2>
+      <p id="safe-msg" class="panel-meta">أدخل الأرقام الأربعة للوقت الذي توقفت فيه ساعات القرية.</p>
+      <div id="safe-display" class="safe-display mono" dir="ltr">----</div>
+      <div class="keypad" dir="ltr">
         <button type="button" class="pad-key" data-k="1">1</button>
         <button type="button" class="pad-key" data-k="2">2</button>
         <button type="button" class="pad-key" data-k="3">3</button>
@@ -171,56 +286,80 @@
         <button type="button" class="pad-key" data-k="5">5</button>
         <button type="button" class="pad-key" data-k="6">6</button>
         <button type="button" class="pad-key" data-k="7">7</button>
-        <button type="button" class="pad-key" data-k="8">8</button>
+        <button type="button" data-k="8">8</button>
         <button type="button" class="pad-key" data-k="9">9</button>
-        <button type="button" class="pad-key pad-util" data-k="C">CLR</button>
+        <button type="button" class="pad-key pad-util" data-k="C">مسح</button>
         <button type="button" class="pad-key" data-k="0">0</button>
-        <button type="button" class="pad-key pad-ok" data-k="OK">OK</button>
+        <button type="button" class="pad-key pad-ok" data-k="OK">تأكيد</button>
       </div>
       <div class="panel-actions">
-        <button id="btn-safe-close" type="button" class="btn-secondary">Cancel</button>
+        <button id="btn-safe-close" type="button" class="btn-secondary">إلغاء</button>
       </div>
     </div>
   </section>
 
-  <!-- Pause Menu -->
-  <section id="modal-pause" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Paused">
+  <!-- قائمة الإيقاف المؤقت -->
+  <section id="modal-pause" class="overlay hidden" role="dialog" aria-modal="true" aria-label="الإيقاف المؤقت">
     <div class="panel pause-panel">
-      <h2 class="panel-title">Paused</h2>
-      <p class="panel-meta">Click Resume or drag with mouse / arrow keys if cursor lock is blocked.</p>
+      <h2 class="panel-title">الإيقاف المؤقت</h2>
+      <p class="panel-meta">يتم الحفظ تلقائياً عند التقدم بين الفصول والمهمات.</p>
       <div class="stack-actions">
-        <button id="btn-resume" type="button" class="btn-primary">Resume</button>
-        <button id="btn-save" type="button" class="btn-secondary">Save Game</button>
-        <button id="btn-restart-pause" type="button" class="btn-secondary">Restart Game</button>
+        <button id="btn-resume" type="button" class="btn-primary">متابعة</button>
+        <button id="btn-save" type="button" class="btn-secondary">حفظ اللعبة</button>
+        <button id="btn-pause-settings" type="button" class="btn-secondary">الإعدادات</button>
+        <button id="btn-return-title" type="button" class="btn-secondary">العودة إلى القائمة الرئيسية</button>
       </div>
     </div>
   </section>
 
-  <!-- Caught / Checkpoint Overlay -->
-  <section id="modal-caught" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Caught by The Watcher">
+  <!-- قرار الفصل الثامن (يحدد النهايات الثلاث!) -->
+  <section id="modal-choice" class="overlay hidden" role="dialog" aria-modal="true" aria-label="قرار النهاية">
+    <div class="panel choice-panel">
+      <h2 class="panel-title crimson">لوحة التحكم الرئيسية — الليلة الأخيرة</h2>
+      <p id="choice-meta" class="panel-meta">بدأت طاقة المنشأة بالانهيار. اختر كيف تتعامل مع النظام القديم:</p>
+      <div class="choice-list">
+        <button id="btn-choice-shutdown" type="button" class="choice-card">
+          <strong>إيقاف النظام القديم وتحرير العالقين</strong>
+          <span>ينهي الحلقة الصوتية التي أُسست ليلة 03:17 (يتطلب 6 أدلة لنهاية الحقيقة).</span>
+        </button>
+        <button id="btn-choice-listen" type="button" class="choice-card">
+          <strong>الاستماع إلى الرسالة الأخيرة عبر القناة المفتوحة</strong>
+          <span>قرار محفوف بالمخاطر يفتح القناة السرية خلف شاشة المراقبة...</span>
+        </button>
+        <button id="btn-choice-escape" type="button" class="choice-card">
+          <strong>الهروب الفوري قبل انقطاع الكهرباء</strong>
+          <span>مغادرة وادي الظلال دون حسم مصير الإشارة أو يوسف.</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- شاشة الإمساك باللاعب -->
+  <section id="modal-caught" class="overlay hidden" role="dialog" aria-modal="true" aria-label="أمسك بك الظل">
     <div class="panel caught-panel">
-      <h2 class="panel-title crimson">It Found You</h2>
-      <p class="panel-meta">Hold the flashlight beam on THE WATCHER to drive it back into the shadows.</p>
+      <h2 class="panel-title crimson">أمسك بك «الظل»</h2>
+      <p class="panel-meta">سلّط المصباح اليدوي مباشرة على الظل أو ابتعد نحو المناطق المضاءة ليتراجع.</p>
       <div class="panel-actions">
-        <button id="btn-retry-cp" type="button" class="btn-primary">Load Last Checkpoint</button>
+        <button id="btn-retry-cp" type="button" class="btn-primary">العودة إلى آخر نقطة حفظ</button>
       </div>
     </div>
   </section>
 
-  <!-- Ending Overlay (Dynamic: True Ending vs. Blind Escape) -->
-  <section id="modal-ending" class="overlay hidden ending-overlay" role="dialog" aria-modal="true" aria-label="Ending">
+  <!-- شاشة النهاية -->
+  <section id="modal-ending" class="overlay hidden ending-overlay" role="dialog" aria-modal="true" aria-label="النهاية">
     <div class="panel ending-panel">
-      <p id="ending-eyebrow" class="eyebrow">Saint Mary Orphanage · April 19, 1998 — 04:19 AM</p>
-      <h2 id="ending-title" class="panel-title">The Truth Behind Saint Mary</h2>
+      <p id="ending-eyebrow" class="eyebrow"></p>
+      <h2 id="ending-title" class="panel-title"></h2>
       <p id="ending-stats" class="panel-meta mono"></p>
       <div id="ending-body" class="doc-body"></div>
       <div class="panel-actions">
-        <button id="btn-play-again" type="button" class="btn-primary">Play Again</button>
+        <button id="btn-play-again" type="button" class="btn-primary">لعب مجدداً</button>
+        <button id="btn-ending-menu" type="button" class="btn-secondary">القائمة الرئيسية</button>
       </div>
     </div>
   </section>
 
-  <!-- Three.js r128 (Zero bundler needed for standalone HTML/CSS/JS) -->
+  <!-- Three.js r128 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="js/story.js"></script>
   <script src="js/textures.js"></script>

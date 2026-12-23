@@ -189,9 +189,9 @@ export function createStadiumTextures(
     GY,
     W * 0.7
   );
-  sunGlow.addColorStop(0, "rgba(255, 252, 212, 0.085)");
-  sunGlow.addColorStop(0.55, "rgba(255, 255, 232, 0.015)");
-  sunGlow.addColorStop(1, "rgba(14, 34, 10, 0.13)");
+  sunGlow.addColorStop(0, "rgba(255, 248, 212, 0.04)");
+  sunGlow.addColorStop(0.55, "rgba(20, 44, 18, 0.03)");
+  sunGlow.addColorStop(1, "rgba(6, 16, 10, 0.24)");
   t2.fillStyle = sunGlow;
   t2.fillRect(-M, 0, totalPitchW, H);
 
@@ -204,7 +204,8 @@ export function createStadiumTextures(
     t2.fillStyle = worn;
     t2.fillRect(gx - 130, GY - 130, 260, 260);
   }
-  for (const spx of [308, W - 308, W / 2]) {
+  const penSpotRef = Math.round(W * (308 / 2940));
+  for (const spx of [penSpotRef, W - penSpotRef, W / 2]) {
     const spotWear = t2.createRadialGradient(spx, GY, 4, spx, GY, spx === W / 2 ? 64 : 36);
     spotWear.addColorStop(0, "rgba(126, 130, 74, 0.09)");
     spotWear.addColorStop(1, "rgba(126, 130, 74, 0)");
@@ -248,17 +249,17 @@ export function createStadiumTextures(
     t2.fillRect(px, py, 1.25, 1.25);
   }
 
-  // Perfectly aligned FIFA/Camp Nou-proportion white chalk football pitch markings
-  const lineW = 4.2;
+  // Perfectly aligned FIFA/Camp Nou-proportion bold white chalk football pitch markings
+  const lineW = 10.5;
   const halfLW = lineW / 2;
-  const penBoxW = 462;
-  const penBoxHalfH = 564;
-  const goalBoxW = 154;
-  const goalBoxHalfH = 256;
-  const penSpotDist = 308;
-  const centerR = 262;
-  const cornerR = 42;
-  const spotR = 9.0;
+  const penBoxW = Math.round(W * (462 / 2940));
+  const penBoxHalfH = Math.round(H * (564 / 1904));
+  const goalBoxW = Math.round(W * (154 / 2940));
+  const goalBoxHalfH = Math.round(H * (256 / 1904));
+  const penSpotDist = Math.round(W * (308 / 2940));
+  const centerR = Math.round(H * (262 / 1904));
+  const cornerR = Math.round(H * (44 / 1904));
+  const spotR = 17.5;
 
   // Faint ground ambient-edge shadow just beneath chalk paint for subtle physical lift
   const drawAllMarkings = (strokeColor: string, fillColor: string, width: number) => {
@@ -315,9 +316,9 @@ export function createStadiumTextures(
     t2.stroke();
 
     // Authentic 9.15m corner-kick distance hash marks outside touchlines & goal lines
-    const tickDist = 262;
-    const tickLen = 18;
-    const tickGap = 8;
+    const tickDist = centerR;
+    const tickLen = Math.round(H * (28 / 1904));
+    const tickGap = 12;
     t2.beginPath();
     // Top & bottom goal-line outer corner ticks
     for (const ty of [halfLW, H - halfLW]) {
@@ -345,30 +346,21 @@ export function createStadiumTextures(
     }
   };
 
-  // Subtle turf-shadow rim underneath chalk lines
-  drawAllMarkings("rgba(22, 48, 12, 0.24)", "rgba(22, 48, 12, 0.22)", lineW + 2.2);
-  // Crisp sunlit natural chalk paint
-  drawAllMarkings("rgba(246, 249, 243, 0.96)", "#f6f9f3", lineW);
+  // Subtle turf-shadow rim underneath chalk lines for strong contrast in evening lighting
+  drawAllMarkings("rgba(10, 24, 8, 0.34)", "rgba(10, 24, 8, 0.32)", lineW + 3.8);
+  // Bright crisp white chalk paint
+  drawAllMarkings("rgba(255, 255, 255, 1)", "#ffffff", lineW);
 
-  // Subtle painted-grass texture specks along lines so chalk sits realistically inside mowed blades
-  t2.strokeStyle = "rgba(62, 118, 34, 0.22)";
-  t2.lineWidth = 1.0;
-  for (let i = 0; i < 900; i++) {
+  // Delicate grass-edge blend ticks along the outermost chalk fringe only
+  t2.strokeStyle = "rgba(56, 108, 30, 0.14)";
+  t2.lineWidth = 0.9;
+  for (let i = 0; i < 420; i++) {
     const yy = rnd() * H;
-    const xx = W / 2 + (rnd() - 0.5) * 6.2;
+    const side = rnd() > 0.5 ? 1 : -1;
+    const xx = W / 2 + side * (halfLW + 0.5 + rnd() * 2.2);
     t2.beginPath();
     t2.moveTo(xx, yy);
-    t2.lineTo(xx + (rnd() - 0.5) * 2.0, yy - 3.0);
-    t2.stroke();
-  }
-  for (let i = 0; i < 520; i++) {
-    const ang = rnd() * Math.PI * 2;
-    const rad = centerR + (rnd() - 0.5) * 5.8;
-    const xx = W / 2 + Math.cos(ang) * rad;
-    const yy = GY + Math.sin(ang) * rad;
-    t2.beginPath();
-    t2.moveTo(xx, yy);
-    t2.lineTo(xx + (rnd() - 0.5) * 2.0, yy - 2.8);
+    t2.lineTo(xx + (rnd() - 0.5) * 1.6, yy - 2.4);
     t2.stroke();
   }
 
@@ -832,57 +824,80 @@ export function createStadiumTextures(
   screenMap.colorSpace = THREE.SRGBColorSpace;
   screenMap.anisotropy = maxAnisotropy;
 
-  // 10. Broadcast eFootball Sculpted Jersey Textures (Home: Royal Blue + Electric Yellow Geometric, Away: Sleek Silver-Grey)
-  const mkHomeBlueYellowKit = () => {
+  // 10. Broadcast eFootball Sculpted Jersey Textures (Reference: Royal Blue & Crimson Red Vertical Stripes + Gold Collar/Crest)
+  const drawCrestShield = (
+    kctx: CanvasRenderingContext2D,
+    tx: number,
+    ty: number,
+    scale = 1
+  ) => {
+    kctx.save();
+    kctx.translate(tx, ty);
+    kctx.scale(scale, scale);
+    // Shield outer gold rim
+    kctx.fillStyle = "#c81d28";
+    kctx.beginPath();
+    kctx.moveTo(-13, -14);
+    kctx.lineTo(13, -14);
+    kctx.lineTo(12, 3);
+    kctx.lineTo(0, 17);
+    kctx.lineTo(-12, 3);
+    kctx.closePath();
+    kctx.fill();
+    // Blue inner diagonal stripe + gold star
+    kctx.save();
+    kctx.clip();
+    kctx.fillStyle = "#0e43a8";
+    kctx.fillRect(-13, -14, 13, 32);
+    kctx.fillStyle = "#e6c35c";
+    kctx.beginPath();
+    kctx.arc(0, -1, 5.2, 0, Math.PI * 2);
+    kctx.fill();
+    kctx.fillStyle = "#9e151f";
+    kctx.beginPath();
+    kctx.arc(0, -1, 2.7, 0, Math.PI * 2);
+    kctx.fill();
+    kctx.restore();
+    kctx.strokeStyle = "#e8c868";
+    kctx.lineWidth = 2.6;
+    kctx.stroke();
+    kctx.restore();
+  };
+
+  const mkBlueRedStripedKit = () => {
     const kc = document.createElement("canvas");
     kc.width = 256;
     kc.height = 256;
     const kctx = kc.getContext("2d")!;
-    // Vivid royal blue base jersey
-    const bg = kctx.createLinearGradient(0, 0, 0, 256);
-    bg.addColorStop(0, "#1d31ad");
-    bg.addColorStop(0.58, "#16268c");
-    bg.addColorStop(1, "#101b6b");
-    kctx.fillStyle = bg;
+
+    // Rich royal blue base
+    kctx.fillStyle = "#0f48b2";
     kctx.fillRect(0, 0, 256, 256);
 
-    // Bold electric yellow diagonal geometric graphic bands (iconic DRT kit from screenshot)
-    kctx.fillStyle = "#f4e81c";
-    const slashes: Array<[number, number, number, number, number, number, number, number]> = [
-      [-10, 48, 86, 12, 108, 34, 8, 74],
-      [148, 22, 266, 68, 256, 98, 134, 48],
-      [-16, 124, 132, 74, 144, 104, -4, 158],
-      [112, 134, 266, 86, 266, 118, 122, 166],
-      [-10, 198, 112, 162, 124, 190, 2, 226],
-      [138, 194, 266, 156, 266, 186, 148, 222],
-    ];
-    for (const [x1, y1, x2, y2, x3, y3, x4, y4] of slashes) {
-      kctx.beginPath();
-      kctx.moveTo(x1, y1);
-      kctx.lineTo(x2, y2);
-      kctx.lineTo(x3, y3);
-      kctx.lineTo(x4, y4);
-      kctx.closePath();
-      kctx.fill();
+    // Crisp vertical crimson red stripes matching reference jersey
+    const stripeCount = 7;
+    const stripeW = 256 / stripeCount;
+    for (let i = 0; i < stripeCount; i++) {
+      if (i % 2 === 1) {
+        const sx = i * stripeW;
+        const sg = kctx.createLinearGradient(sx, 0, sx + stripeW, 0);
+        sg.addColorStop(0, "#a81520");
+        sg.addColorStop(0.5, "#cc1f2b");
+        sg.addColorStop(1, "#a2131e");
+        kctx.fillStyle = sg;
+        kctx.fillRect(sx, 0, stripeW, 256);
+      } else {
+        const sx = i * stripeW;
+        const bg = kctx.createLinearGradient(sx, 0, sx + stripeW, 0);
+        bg.addColorStop(0, "#0b3a94");
+        bg.addColorStop(0.5, "#1555c9");
+        bg.addColorStop(1, "#0b3a94");
+        kctx.fillStyle = bg;
+        kctx.fillRect(sx, 0, stripeW, 256);
+      }
     }
-    // Secondary crisp zig-zag gold accents
-    kctx.fillStyle = "#ffd60a";
-    kctx.beginPath();
-    kctx.moveTo(64, 110);
-    kctx.lineTo(148, 52);
-    kctx.lineTo(156, 68);
-    kctx.lineTo(74, 124);
-    kctx.closePath();
-    kctx.fill();
-    kctx.beginPath();
-    kctx.moveTo(86, 232);
-    kctx.lineTo(192, 164);
-    kctx.lineTo(202, 178);
-    kctx.lineTo(96, 246);
-    kctx.closePath();
-    kctx.fill();
 
-    // Subtle sculpted side waist contour & athletic weave
+    // Subtle vertical waist & chest contour shading for natural 3D volume
     const sideL = kctx.createLinearGradient(0, 0, 56, 0);
     sideL.addColorStop(0, "rgba(0,0,0,0.34)");
     sideL.addColorStop(1, "rgba(0,0,0,0)");
@@ -893,64 +908,129 @@ export function createStadiumTextures(
     sideR.addColorStop(1, "rgba(0,0,0,0)");
     kctx.fillStyle = sideR;
     kctx.fillRect(200, 0, 56, 256);
+    const topV = kctx.createLinearGradient(0, 0, 0, 256);
+    topV.addColorStop(0, "rgba(255,255,255,0.08)");
+    topV.addColorStop(0.55, "rgba(0,0,0,0)");
+    topV.addColorStop(1, "rgba(0,0,0,0.22)");
+    kctx.fillStyle = topV;
+    kctx.fillRect(0, 0, 256, 256);
 
-    // Bright yellow collar trim & hem trim
-    kctx.fillStyle = "#f4e81c";
-    kctx.fillRect(0, 240, 256, 16);
-    kctx.strokeStyle = "#f4e81c";
-    kctx.lineWidth = 10;
-    kctx.lineJoin = "round";
+    // Subtle silver triple shoulder accent stripes
+    kctx.fillStyle = "rgba(218,225,235,0.88)";
+    for (const y of [6, 13, 20]) {
+      kctx.fillRect(0, y, 56, 3.2);
+      kctx.fillRect(200, y, 56, 3.2);
+    }
+
+    // Fine fabric crease lines
+    kctx.strokeStyle = "rgba(0,0,0,0.13)";
+    kctx.lineWidth = 3;
+    for (const [x1, y1, cx1, cy1, x2, y2] of [
+      [78, 176, 118, 194, 158, 178],
+      [72, 214, 128, 224, 184, 210],
+    ]) {
+      kctx.beginPath();
+      kctx.moveTo(x1, y1);
+      kctx.quadraticCurveTo(cx1, cy1, x2, y2);
+      kctx.stroke();
+    }
+
+    // Gold/cream rounded crew-neck collar trim
+    kctx.fillStyle = "rgba(8,14,38,0.64)";
     kctx.beginPath();
-    kctx.moveTo(88, 2);
-    kctx.lineTo(128, 50);
-    kctx.lineTo(168, 2);
+    kctx.arc(128, 2, 34, 0, Math.PI, false);
+    kctx.fill();
+    kctx.strokeStyle = "#dfd096";
+    kctx.lineWidth = 7.5;
+    kctx.beginPath();
+    kctx.arc(128, 2, 36, 0, Math.PI, false);
     kctx.stroke();
 
-    // Clean navy neck shadow
-    kctx.fillStyle = "rgba(8,14,48,0.68)";
-    kctx.beginPath();
-    kctx.moveTo(94, 0);
-    kctx.lineTo(128, 42);
-    kctx.lineTo(162, 0);
-    kctx.closePath();
-    kctx.fill();
+    // Subtle bottom royal-blue hem trim
+    kctx.fillStyle = "#0a327d";
+    kctx.fillRect(0, 244, 256, 12);
 
-    // Breathable athletic micro-mesh weave + double-needle hem & raglan shoulder stitching
-    kctx.fillStyle = "rgba(255,255,255,0.036)";
+    // Breathable athletic micro-mesh weave + double-needle stitching
+    kctx.fillStyle = "rgba(255,255,255,0.032)";
     for (let y = 0; y < 256; y += 5) kctx.fillRect(0, y, 256, 1.1);
-    kctx.fillStyle = "rgba(0,0,0,0.045)";
+    kctx.fillStyle = "rgba(0,0,0,0.04)";
     for (let x = 0; x < 256; x += 6) kctx.fillRect(x, 0, 1, 256);
-    kctx.strokeStyle = "rgba(255,255,255,0.16)";
-    kctx.lineWidth = 1.2;
-    kctx.setLineDash([4, 3]);
-    kctx.beginPath();
-    kctx.moveTo(0, 238);
-    kctx.lineTo(256, 238);
-    kctx.moveTo(0, 243);
-    kctx.lineTo(256, 243);
-    kctx.moveTo(46, 0);
-    kctx.quadraticCurveTo(64, 52, 54, 118);
-    kctx.moveTo(210, 0);
-    kctx.quadraticCurveTo(192, 52, 202, 118);
-    kctx.stroke();
-    kctx.setLineDash([]);
 
-    // Small crisp chest crest
+    // Small gold three-bar athletic logo on right chest
     kctx.save();
-    kctx.translate(166, 78);
-    kctx.fillStyle = "#0e1d72";
+    kctx.translate(92, 82);
+    kctx.fillStyle = "#e8c868";
     kctx.beginPath();
-    kctx.moveTo(-12, -12);
-    kctx.lineTo(12, -12);
-    kctx.lineTo(12, 2);
-    kctx.lineTo(0, 15);
-    kctx.lineTo(-12, 2);
+    kctx.moveTo(-10, 6);
+    kctx.lineTo(-4, 6);
+    kctx.lineTo(-7, 0);
     kctx.closePath();
     kctx.fill();
-    kctx.strokeStyle = "#f4e81c";
-    kctx.lineWidth = 2.4;
-    kctx.stroke();
+    kctx.beginPath();
+    kctx.moveTo(-2, 6);
+    kctx.lineTo(4, 6);
+    kctx.lineTo(-2, -5);
+    kctx.closePath();
+    kctx.fill();
+    kctx.beginPath();
+    kctx.moveTo(6, 6);
+    kctx.lineTo(12, 6);
+    kctx.lineTo(4, -9);
+    kctx.closePath();
+    kctx.fill();
     kctx.restore();
+
+    // Detailed red/blue/gold shield crest on left chest
+    drawCrestShield(kctx, 166, 80, 1.0);
+
+    const tex = new THREE.CanvasTexture(kc);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAnisotropy;
+    return tex;
+  };
+
+  const mkAwayRefStripedKit = () => {
+    const kc = document.createElement("canvas");
+    kc.width = 256;
+    kc.height = 256;
+    const kctx = kc.getContext("2d")!;
+    // Crisp pearl-white base with matching blue & crimson central vertical stripe
+    kctx.fillStyle = "#e8edf3";
+    kctx.fillRect(0, 0, 256, 256);
+    kctx.fillStyle = "#0e43a8";
+    kctx.fillRect(102, 0, 26, 256);
+    kctx.fillStyle = "#c81d28";
+    kctx.fillRect(128, 0, 26, 256);
+    // Subtle silver/blue side contour
+    const sideL = kctx.createLinearGradient(0, 0, 56, 0);
+    sideL.addColorStop(0, "rgba(0,0,0,0.22)");
+    sideL.addColorStop(1, "rgba(0,0,0,0)");
+    kctx.fillStyle = sideL;
+    kctx.fillRect(0, 0, 56, 256);
+    const sideR = kctx.createLinearGradient(256, 0, 200, 0);
+    sideR.addColorStop(0, "rgba(0,0,0,0.22)");
+    sideR.addColorStop(1, "rgba(0,0,0,0)");
+    kctx.fillStyle = sideR;
+    kctx.fillRect(200, 0, 56, 256);
+    // Blue/red shoulder stripes
+    kctx.fillStyle = "#0e43a8";
+    for (const y of [6, 13, 20]) {
+      kctx.fillRect(0, y, 56, 3.2);
+      kctx.fillRect(200, y, 56, 3.2);
+    }
+    // Gold crew-neck trim
+    kctx.fillStyle = "rgba(15,23,42,0.45)";
+    kctx.beginPath();
+    kctx.arc(128, 2, 34, 0, Math.PI, false);
+    kctx.fill();
+    kctx.strokeStyle = "#d9c275";
+    kctx.lineWidth = 7.5;
+    kctx.beginPath();
+    kctx.arc(128, 2, 36, 0, Math.PI, false);
+    kctx.stroke();
+    kctx.fillStyle = "#0e43a8";
+    kctx.fillRect(0, 244, 256, 12);
+    drawCrestShield(kctx, 174, 80, 0.96);
 
     const tex = new THREE.CanvasTexture(kc);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -970,7 +1050,6 @@ export function createStadiumTextures(
     kctx.fillStyle = bg;
     kctx.fillRect(0, 0, 256, 256);
 
-    // Clean sculpted chest & waist shading for athletic daylight reading
     const sideL = kctx.createLinearGradient(0, 0, 56, 0);
     sideL.addColorStop(0, "rgba(0,0,0,0.22)");
     sideL.addColorStop(1, "rgba(0,0,0,0)");
@@ -982,14 +1061,11 @@ export function createStadiumTextures(
     kctx.fillStyle = sideR;
     kctx.fillRect(200, 0, 56, 256);
 
-    // Subtle fabric fold lines
     kctx.strokeStyle = darkInk ? "rgba(0,0,0,0.1)" : "rgba(0,0,0,0.12)";
     kctx.lineWidth = 4;
     for (const [x1, y1, cx1, cy1, x2, y2] of [
       [88, 178, 118, 196, 152, 182],
       [78, 212, 126, 224, 174, 206],
-      [68, 96, 98, 108, 120, 102],
-      [188, 96, 158, 108, 136, 102],
     ]) {
       kctx.beginPath();
       kctx.moveTo(x1, y1);
@@ -997,75 +1073,18 @@ export function createStadiumTextures(
       kctx.stroke();
     }
 
-    // Subtle diagonal tonal athletic pattern on silver-grey away kit
-    kctx.fillStyle = darkInk ? "rgba(95,108,104,0.12)" : "rgba(255,255,255,0.08)";
-    kctx.fillRect(0, 62, 256, 18);
-    kctx.fillStyle = trim;
-    for (const y of [8, 15, 22]) {
-      kctx.fillRect(0, y, 70, 3);
-      kctx.fillRect(186, y, 70, 3);
-    }
-
-    // Hem trim, breathable mesh weave & raglan shoulder/side seam stitching
-    kctx.fillStyle = darkInk ? "rgba(0,0,0,0.035)" : "rgba(255,255,255,0.032)";
-    for (let y = 0; y < 256; y += 5) kctx.fillRect(0, y, 256, 1);
-    kctx.strokeStyle = darkInk ? "rgba(15,23,42,0.18)" : "rgba(255,255,255,0.18)";
-    kctx.lineWidth = 1.2;
-    kctx.setLineDash([4, 3]);
-    kctx.beginPath();
-    kctx.moveTo(44, 0);
-    kctx.quadraticCurveTo(64, 54, 52, 120);
-    kctx.moveTo(212, 0);
-    kctx.quadraticCurveTo(192, 54, 204, 120);
-    kctx.moveTo(0, 238);
-    kctx.lineTo(256, 238);
-    kctx.stroke();
-    kctx.setLineDash([]);
     kctx.fillStyle = trim;
     kctx.fillRect(0, 240, 256, 16);
-    kctx.fillRect(8, 28, 4, 212);
-    kctx.fillRect(244, 28, 4, 212);
-
-    // Crisp V-neck collar
-    kctx.fillStyle = "rgba(0,0,0,0.24)";
-    kctx.beginPath();
-    kctx.moveTo(92, 0);
-    kctx.lineTo(128, 44);
-    kctx.lineTo(164, 0);
-    kctx.closePath();
-    kctx.fill();
     kctx.strokeStyle = trim;
-    kctx.lineWidth = 9;
-    kctx.lineJoin = "round";
+    kctx.lineWidth = 8;
     kctx.beginPath();
-    kctx.moveTo(88, 2);
-    kctx.lineTo(128, 50);
-    kctx.lineTo(168, 2);
+    kctx.arc(128, 2, 36, 0, Math.PI, false);
     kctx.stroke();
 
-    // Subtle sponsor text
-    kctx.fillStyle = darkInk ? "rgba(22,30,40,0.72)" : "rgba(255,255,255,0.92)";
-    kctx.font = "900 21px sans-serif";
-    kctx.textAlign = "center";
-    kctx.textBaseline = "middle";
-    kctx.fillText("EFB", 128, 134);
-
-    // Embroidered Club Crest Shield
-    kctx.save();
-    kctx.translate(166, 80);
     kctx.fillStyle = crestAccent;
     kctx.beginPath();
-    kctx.moveTo(-12, -12);
-    kctx.lineTo(12, -12);
-    kctx.lineTo(12, 2);
-    kctx.lineTo(0, 15);
-    kctx.lineTo(-12, 2);
-    kctx.closePath();
+    kctx.arc(166, 80, 11, 0, Math.PI * 2);
     kctx.fill();
-    kctx.strokeStyle = darkInk ? "#1e293b" : "#ffffff";
-    kctx.lineWidth = 2.2;
-    kctx.stroke();
-    kctx.restore();
 
     const tex = new THREE.CanvasTexture(kc);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -1087,9 +1106,9 @@ export function createStadiumTextures(
     fasciaMap,
     screenMap,
     northMosaicMap,
-    kitHomeMap: mkHomeBlueYellowKit(),
-    kitAwayMap: mkKit("#d5dad6", "#b6beb8", "#1e293b", "#475569", true),
-    kitGkHomeMap: mkKit("#0ed3b0", "#089079", "#0c1e74", "#0c1e74", false),
+    kitHomeMap: mkBlueRedStripedKit(),
+    kitAwayMap: mkAwayRefStripedKit(),
+    kitGkHomeMap: mkKit("#0ed3b0", "#089079", "#0c1e74", "#e8c868", false),
     kitGkAwayMap: mkKit("#ff6422", "#be3d0a", "#ffffff", "#0f172a", false),
   };
 }
@@ -1138,21 +1157,43 @@ export function buildStadiumEnvironment(
   skyCanvas.height = 256;
   const sctx = skyCanvas.getContext("2d")!;
   const sg = sctx.createLinearGradient(0, 0, 0, 256);
-  sg.addColorStop(0, "#0b1430");
-  sg.addColorStop(0.38, "#162650");
-  sg.addColorStop(0.72, "#2c416e");
-  sg.addColorStop(0.9, "#3d537a");
-  sg.addColorStop(1, "#2a3b5c");
+  sg.addColorStop(0, "#040814");
+  sg.addColorStop(0.38, "#09132b");
+  sg.addColorStop(0.72, "#142347");
+  sg.addColorStop(0.9, "#1c2d52");
+  sg.addColorStop(1, "#111b33");
   sctx.fillStyle = sg;
   sctx.fillRect(0, 0, 64, 256);
-  const skyTex = new THREE.CanvasTexture(skyCanvas);
-  skyTex.colorSpace = THREE.SRGBColorSpace;
-  disposables.push(skyTex);
+  const skyTexNight = new THREE.CanvasTexture(skyCanvas);
+  skyTexNight.colorSpace = THREE.SRGBColorSpace;
+  disposables.push(skyTexNight);
 
+  const daySkyCanvas = document.createElement("canvas");
+  daySkyCanvas.width = 64;
+  daySkyCanvas.height = 256;
+  const dsctx = daySkyCanvas.getContext("2d")!;
+  const dsg = dsctx.createLinearGradient(0, 0, 0, 256);
+  dsg.addColorStop(0, "#3b82d6");
+  dsg.addColorStop(0.42, "#7ab4ec");
+  dsg.addColorStop(0.78, "#c2ddf5");
+  dsg.addColorStop(0.95, "#e6f1fa");
+  dsg.addColorStop(1, "#c8dce8");
+  dsctx.fillStyle = dsg;
+  dsctx.fillRect(0, 0, 64, 256);
+  const skyTexDay = new THREE.CanvasTexture(daySkyCanvas);
+  skyTexDay.colorSpace = THREE.SRGBColorSpace;
+  disposables.push(skyTexDay);
+
+  const skyDomeMat = new THREE.MeshBasicMaterial({
+    map: skyTexNight,
+    side: THREE.BackSide,
+    fog: false,
+  });
   const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(480, 24, 16),
-    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
+    new THREE.SphereGeometry(860, 24, 16),
+    skyDomeMat
   );
+  skyDome.name = "skyDome";
   sc.add(skyDome);
 
   // 2. Iconic Emirates Crimson Synthetic Perimeter Track Apron
@@ -1191,14 +1232,14 @@ export function buildStadiumEnvironment(
     map: textures.adMapHome,
     emissiveMap: textures.adMapHome,
     emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 0.52,
     roughness: 0.42,
   });
   const adMatAway = new THREE.MeshStandardMaterial({
     map: textures.adMapAway,
     emissiveMap: textures.adMapAway,
     emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: 0.36,
+    emissiveIntensity: 0.46,
     roughness: 0.42,
   });
 
@@ -1290,7 +1331,7 @@ export function buildStadiumEnvironment(
     map: textures.fasciaMap,
     emissiveMap: textures.fasciaMap,
     emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 0.34,
     roughness: 0.3,
     metalness: 0.15,
   });
@@ -1319,7 +1360,7 @@ export function buildStadiumEnvironment(
   const boxGlassMat = new THREE.MeshStandardMaterial({
     color: 0xffe4b5,
     emissive: new THREE.Color(0xffb85c),
-    emissiveIntensity: 0.38,
+    emissiveIntensity: 0.48,
     roughness: 0.22,
     metalness: 0.45,
   });
@@ -1423,15 +1464,15 @@ export function buildStadiumEnvironment(
 
   // 7. Signature Monumental Emirates Sweeping White/Silver Cantilever Roof & Truss Arches
   const roofDeckMat = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
-    roughness: 0.38,
+    color: 0x9aa6b8,
+    roughness: 0.42,
     metalness: 0.52,
   });
   const roofInnerMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    emissive: new THREE.Color(0xdbeafe),
-    emissiveIntensity: 0.36,
-    roughness: 0.2,
+    color: 0xdbe4f0,
+    emissive: new THREE.Color(0x9fbce0),
+    emissiveIntensity: 0.22,
+    roughness: 0.22,
     metalness: 0.25,
     transparent: true,
     opacity: 0.92,
@@ -1537,9 +1578,9 @@ export function buildStadiumEnvironment(
 
   // Soft Volumetric Floodlight Beams angled from the high Emirates roof eaves
   const beamMat = new THREE.MeshBasicMaterial({
-    color: 0xfff8ea,
+    color: 0xeaf2ff,
     transparent: true,
-    opacity: 0.032,
+    opacity: 0.055,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -1780,6 +1821,18 @@ export function buildStadiumEnvironment(
     flags,
     trophy: trophyGroup,
     trophyCup,
+    applyLighting: (isDay: boolean) => {
+      skyDomeMat.map = isDay ? skyTexDay : skyTexNight;
+      skyDomeMat.needsUpdate = true;
+      beamMat.opacity = isDay ? 0.0 : 0.055;
+      adMatHome.emissiveIntensity = isDay ? 0.16 : 0.52;
+      adMatAway.emissiveIntensity = isDay ? 0.14 : 0.46;
+      fasciaMat.emissiveIntensity = isDay ? 0.12 : 0.34;
+      boxGlassMat.emissiveIntensity = isDay ? 0.08 : 0.48;
+      roofDeckMat.color.setHex(isDay ? 0xdbe4ef : 0x9aa6b8);
+      roofInnerMat.color.setHex(isDay ? 0xf8fafc : 0xdbe4f0);
+      roofInnerMat.emissiveIntensity = isDay ? 0.08 : 0.22;
+    },
     dispose: () => {
       disposables.forEach((d) => d.dispose());
     },
@@ -1794,7 +1847,9 @@ export function buildStadiumEnvironment(
 export function build3DGrassField(W: number, H: number, S: number): THREE.InstancedMesh {
   const halfW = (W / 2) * S;
   const halfH = (H / 2) * S;
-  const centerR = 262 * S;
+  const centerR = Math.round(H * (262 / 1904)) * S;
+  const penBoxW = Math.round(W * (462 / 2940)) * S;
+  const penBoxHalfH = Math.round(H * (564 / 1904)) * S;
 
   // Crossed-pair tapered curved grass tuft geometry with root-to-tip vertex color darkening
   const positions: number[] = [];
@@ -1831,7 +1886,7 @@ export function build3DGrassField(W: number, H: number, S: number): THREE.Instan
     vertexColors: true,
     roughness: 0.9,
     metalness: 0.0,
-    envMapIntensity: 0.14,
+    envMapIntensity: 0.08,
     side: THREE.DoubleSide,
   });
 
@@ -1855,23 +1910,26 @@ export function build3DGrassField(W: number, H: number, S: number): THREE.Instan
   const chalkTint = new THREE.Color(0xf0f4eb);
 
   const onChalkLine = (x: number, z: number): boolean => {
-    if (Math.abs(x) < 0.45) return true; // halfway line
+    if (Math.abs(x) < 0.78) return true; // halfway line
     const d = Math.hypot(x, z);
-    if (Math.abs(d - centerR) < 0.45) return true; // center circle
-    if (d < 1.1) return true; // center spot
-    if (Math.abs(Math.abs(x) - (halfW - 462 * S)) < 0.45 && Math.abs(z) < 564 * S) return true;
+    if (Math.abs(d - centerR) < 0.78) return true; // center circle
+    if (d < 2.0) return true; // center spot
+    if (Math.abs(Math.abs(x) - (halfW - penBoxW)) < 0.9 && Math.abs(z) < penBoxHalfH + 0.9) return true;
+    if (Math.abs(Math.abs(z) - penBoxHalfH) < 0.9 && Math.abs(x) > halfW - penBoxW - 0.9) return true;
+    if (Math.abs(Math.abs(x) - halfW) < 0.85 || Math.abs(Math.abs(z) - halfH) < 0.85) return true;
     return false;
   };
 
   let idx = 0;
-  const place = (x: number, z: number, scaleY: number, scaleXZ: number, chalkProb = 0.72) => {
-    dummy.position.set(x, -0.015, z);
+  const place = (x: number, z: number, scaleY: number, scaleXZ: number, chalkProb = 0.78) => {
+    const isLine = onChalkLine(x, z);
+    dummy.position.set(x, isLine ? -0.028 : -0.015, z);
     dummy.rotation.set(
       (rnd() - 0.5) * 0.1,
       rnd() * Math.PI * 2,
       (rnd() - 0.5) * 0.1
     );
-    dummy.scale.set(scaleXZ, scaleY, scaleXZ);
+    dummy.scale.set(scaleXZ, isLine ? 0.18 : scaleY, scaleXZ);
     dummy.updateMatrix();
     inst.setMatrixAt(idx, dummy.matrix);
 
@@ -1879,8 +1937,8 @@ export function build3DGrassField(W: number, H: number, S: number): THREE.Instan
     const brightStripe = stripeIndex % 2 === 1;
     const palette = brightStripe ? lightShades : darkShades;
     color.setHex(palette[(rnd() * palette.length) | 0]);
-    if (onChalkLine(x, z) && rnd() < chalkProb) {
-      color.lerp(chalkTint, 0.48 + rnd() * 0.34);
+    if (isLine && rnd() < chalkProb) {
+      color.lerp(chalkTint, 0.78 + rnd() * 0.2);
     }
     inst.setColorAt(idx, color);
     idx++;
@@ -1918,3 +1976,158 @@ export function build3DGrassField(W: number, H: number, S: number): THREE.Instan
   inst.computeBoundingSphere();
   return inst;
 }
+
+/**
+ * Builds crisp 3D white pitch marking strips raised slightly above the grass plane
+ * so touchlines, boxes, halfway line, circles, arcs, spots, and technical areas
+ * stay razor-sharp and unmistakable from every broadcast camera angle and lighting mood.
+ */
+export function build3DPitchLines(W: number, H: number, S: number): THREE.Group {
+  const group = new THREE.Group();
+  const halfW = (W / 2) * S;
+  const halfH = (H / 2) * S;
+  const lw = 0.9;
+  const halfLW = lw / 2;
+  const y = 0.032;
+
+  const penBoxW = Math.round(W * (462 / 2940)) * S;
+  const penBoxHalfH = Math.round(H * (564 / 1904)) * S;
+  const goalBoxW = Math.round(W * (154 / 2940)) * S;
+  const goalBoxHalfH = Math.round(H * (256 / 1904)) * S;
+  const penSpotDist = Math.round(W * (308 / 2940)) * S;
+  const centerR = Math.round(H * (262 / 1904)) * S;
+  const cornerR = Math.round(H * (44 / 1904)) * S;
+  const spotR = 1.75;
+
+  const lineMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: new THREE.Color(0xffffff),
+    emissiveIntensity: 0.22,
+    roughness: 0.9,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+
+  const addRect = (cx: number, cz: number, w: number, d: number) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lineMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(cx, y, cz);
+    m.receiveShadow = true;
+    group.add(m);
+  };
+
+  const addArc = (
+    cx: number,
+    cz: number,
+    radius: number,
+    thetaStart: number,
+    thetaLength: number,
+    segments: number
+  ) => {
+    const geo = new THREE.RingGeometry(
+      radius - halfLW,
+      radius + halfLW,
+      segments,
+      1,
+      thetaStart,
+      thetaLength
+    );
+    const m = new THREE.Mesh(geo, lineMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(cx, y, cz);
+    m.receiveShadow = true;
+    group.add(m);
+  };
+
+  const addSpot = (cx: number, cz: number, r = spotR) => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), lineMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(cx, y, cz);
+    m.receiveShadow = true;
+    group.add(m);
+  };
+
+  // Outer Touchlines (north & south) & Goal lines (west & east)
+  addRect(0, -halfH + halfLW, halfW * 2, lw);
+  addRect(0, halfH - halfLW, halfW * 2, lw);
+  addRect(-halfW + halfLW, 0, lw, halfH * 2);
+  addRect(halfW - halfLW, 0, lw, halfH * 2);
+
+  // Halfway line
+  addRect(0, 0, lw, halfH * 2 - lw);
+
+  // Center circle & center spot
+  addArc(0, 0, centerR, 0, Math.PI * 2, 72);
+  addSpot(0, 0, spotR);
+
+  // Left & Right Penalty areas (18-yard boxes)
+  for (const side of [-1, 1]) {
+    const goalX = side * (halfW - halfLW);
+    const boxEdgeX = side * (halfW - halfLW - penBoxW);
+    const midX = (goalX + boxEdgeX) / 2;
+    addRect(boxEdgeX, 0, lw, penBoxHalfH * 2 + lw);
+    addRect(midX, -penBoxHalfH, penBoxW + lw, lw);
+    addRect(midX, penBoxHalfH, penBoxW + lw, lw);
+
+    // Goal areas (6-yard boxes)
+    const gBoxEdgeX = side * (halfW - halfLW - goalBoxW);
+    const gMidX = (goalX + gBoxEdgeX) / 2;
+    addRect(gBoxEdgeX, 0, lw, goalBoxHalfH * 2 + lw);
+    addRect(gMidX, -goalBoxHalfH, goalBoxW + lw, lw);
+    addRect(gMidX, goalBoxHalfH, goalBoxW + lw, lw);
+
+    // Penalty spot
+    const spotX = side * (halfW - penSpotDist);
+    addSpot(spotX, 0, spotR);
+
+    // Penalty arc (D) joined flush with penalty box outer line
+    const arcDx = penBoxW + halfLW - penSpotDist;
+    const arcHalfAngle = Math.acos(Math.max(-1, Math.min(1, arcDx / centerR)));
+    if (side === -1) {
+      addArc(spotX, 0, centerR, -arcHalfAngle, arcHalfAngle * 2, 32);
+    } else {
+      addArc(spotX, 0, centerR, Math.PI - arcHalfAngle, arcHalfAngle * 2, 32);
+    }
+  }
+
+  // Four corner arcs (inside field corners, flush with touchlines & goal lines)
+  addArc(-halfW + halfLW, -halfH + halfLW, cornerR, -Math.PI / 2, Math.PI / 2, 16);
+  addArc(halfW - halfLW, -halfH + halfLW, cornerR, Math.PI, Math.PI / 2, 16);
+  addArc(halfW - halfLW, halfH - halfLW, cornerR, Math.PI / 2, Math.PI / 2, 16);
+  addArc(-halfW + halfLW, halfH - halfLW, cornerR, 0, Math.PI / 2, 16);
+
+  // Authentic 9.15m corner-kick distance hash marks outside touchlines & goal lines
+  const tickDist = centerR;
+  const tickLen = 3.2;
+  const tickGap = 1.2;
+  for (const sz of [-1, 1]) {
+    const zTick = sz * (halfH + tickGap + tickLen / 2);
+    addRect(-halfW + halfLW + tickDist, zTick, lw * 0.78, tickLen);
+    addRect(halfW - halfLW - tickDist, zTick, lw * 0.78, tickLen);
+  }
+  for (const sx of [-1, 1]) {
+    const xTick = sx * (halfW + tickGap + tickLen / 2);
+    addRect(xTick, -halfH + halfLW + tickDist, tickLen, lw * 0.78);
+    addRect(xTick, halfH - halfLW - tickDist, tickLen, lw * 0.78);
+  }
+
+  // Dugout technical area outlines outside the north touchline
+  const taW = 11.4;
+  const taZFront = -halfH - 0.8;
+  const taZBack = -halfH - 3.6;
+  const taDepth = taZFront - taZBack;
+  const taZMid = (taZFront + taZBack) / 2;
+  const taLw = lw * 0.55;
+  for (const side of [-1, 1]) {
+    const cx = side * 16.5;
+    addRect(cx, taZFront, taW, taLw);
+    addRect(cx, taZBack, taW, taLw);
+    addRect(cx - taW / 2, taZMid, taLw, taDepth);
+    addRect(cx + taW / 2, taZMid, taLw, taDepth);
+  }
+
+  return group;
+}
+

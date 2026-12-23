@@ -1,13 +1,15 @@
 /**
- * THE LAST NIGHT — Main Game Engine (Three.js r128)
- * Controls, lighting, flashlight, interaction, puzzles, inventory, checkpoints & saves.
+ * THE LAST NIGHT — الليلة الأخيرة (وادي الظلال)
+ * محرك اللعبة الرئيسي (Three.js r128)
+ * 8 فصول · سيارة البداية · الهاتف · الأدراج · شيفرة 0317 · خريطة · تلميحات · 3 إعدادات جرافيك · 3 نهايات · حفظ تلقائي
  */
 (function () {
-  const SAVE_KEY = "the_last_night_save_v1";
+  const SAVE_KEY = "the_last_night_wadi_v2";
+  const SETTINGS_KEY = "the_last_night_settings_v2";
   const STORY = window.TLN_STORY;
   const AUDIO = window.TLN_AUDIO;
 
-  // Detect software WebGL strictly for rendering cost (shadows / pixel ratio)
+  // Detect software WebGL strictly for rendering cost
   const isSoftwareGl = (function () {
     try {
       const c = document.createElement("canvas");
@@ -23,30 +25,53 @@
     }
   })();
 
-  // DOM Elements
+  // DOM References
   const el = {
     canvasWrap: document.getElementById("canvas-wrap"),
     titleScreen: document.getElementById("title-screen"),
+    lightningOverlay: document.getElementById("lightning-flash"),
+    vignette: document.getElementById("damage-vignette"),
     btnNewGame: document.getElementById("btn-new-game"),
     btnContinue: document.getElementById("btn-continue"),
+    btnChapters: document.getElementById("btn-chapters"),
+    btnSettings: document.getElementById("btn-settings"),
+    btnControls: document.getElementById("btn-controls"),
+    btnAbout: document.getElementById("btn-about"),
+    btnExit: document.getElementById("btn-exit"),
     hud: document.getElementById("hud"),
+    chapterLabel: document.getElementById("chapter-label"),
     zoneName: document.getElementById("zone-name"),
-    zoneSub: document.getElementById("zone-sub"),
     objectiveText: document.getElementById("objective-text"),
     batteryBar: document.getElementById("battery-bar"),
     batteryVal: document.getElementById("battery-val"),
     staminaBar: document.getElementById("stamina-bar"),
     sanityBar: document.getElementById("sanity-bar"),
-    fuseCount: document.getElementById("fuse-count"),
+    evidenceCount: document.getElementById("evidence-count"),
+    btnMap: document.getElementById("btn-map"),
+    btnHint: document.getElementById("btn-hint"),
+    btnInv: document.getElementById("btn-inventory"),
+    btnMute: document.getElementById("btn-mute"),
+    btnPause: document.getElementById("btn-pause"),
     crosshair: document.getElementById("crosshair"),
     promptBox: document.getElementById("interact-prompt"),
     promptText: document.getElementById("interact-text"),
-    subtitleBar: document.getElementById("subtitle-bar"),
     toastBox: document.getElementById("toast-box"),
-    vignette: document.getElementById("damage-vignette"),
-    btnMute: document.getElementById("btn-mute"),
-    btnInv: document.getElementById("btn-inventory"),
-    btnPause: document.getElementById("btn-pause"),
+    subtitleBar: document.getElementById("subtitle-bar"),
+    chapterCard: document.getElementById("chapter-card"),
+    chapterCardKicker: document.getElementById("chapter-card-kicker"),
+    chapterCardTitle: document.getElementById("chapter-card-title"),
+    modalChapters: document.getElementById("modal-chapters"),
+    chaptersList: document.getElementById("chapters-list"),
+    btnChaptersClose: document.getElementById("btn-chapters-close"),
+    modalSettings: document.getElementById("modal-settings"),
+    btnSettingsClose: document.getElementById("btn-settings-close"),
+    modalControls: document.getElementById("modal-controls"),
+    btnControlsClose: document.getElementById("btn-controls-close"),
+    modalAbout: document.getElementById("modal-about"),
+    btnAboutClose: document.getElementById("btn-about-close"),
+    charactersList: document.getElementById("characters-list"),
+    modalPhone: document.getElementById("modal-phone"),
+    btnPhoneClose: document.getElementById("btn-phone-close"),
     modalDoc: document.getElementById("modal-doc"),
     docTitle: document.getElementById("doc-title"),
     docMeta: document.getElementById("doc-meta"),
@@ -55,7 +80,14 @@
     modalInv: document.getElementById("modal-inv"),
     invItems: document.getElementById("inv-items"),
     invDocs: document.getElementById("inv-docs"),
+    invEvText: document.getElementById("inv-ev-text"),
+    invBatCount: document.getElementById("inv-bat-count"),
+    btnUseBattery: document.getElementById("btn-use-battery"),
     invClose: document.getElementById("btn-inv-close"),
+    modalMap: document.getElementById("modal-map"),
+    mapCanvas: document.getElementById("map-canvas"),
+    mapZoneText: document.getElementById("map-zone-text"),
+    btnMapClose: document.getElementById("btn-map-close"),
     modalSafe: document.getElementById("modal-safe"),
     safeDisplay: document.getElementById("safe-display"),
     safeMsg: document.getElementById("safe-msg"),
@@ -63,38 +95,68 @@
     modalPause: document.getElementById("modal-pause"),
     btnResume: document.getElementById("btn-resume"),
     btnSave: document.getElementById("btn-save"),
-    btnRestartPause: document.getElementById("btn-restart-pause"),
+    btnPauseSettings: document.getElementById("btn-pause-settings"),
+    btnReturnTitle: document.getElementById("btn-return-title"),
+    modalChoice: document.getElementById("modal-choice"),
+    choiceMeta: document.getElementById("choice-meta"),
+    btnChoiceShutdown: document.getElementById("btn-choice-shutdown"),
+    btnChoiceListen: document.getElementById("btn-choice-listen"),
+    btnChoiceEscape: document.getElementById("btn-choice-escape"),
     modalCaught: document.getElementById("modal-caught"),
     btnRetryCheckpoint: document.getElementById("btn-retry-cp"),
     modalEnding: document.getElementById("modal-ending"),
+    endingEyebrow: document.getElementById("ending-eyebrow"),
+    endingTitle: document.getElementById("ending-title"),
+    endingStats: document.getElementById("ending-stats"),
+    endingBody: document.getElementById("ending-body"),
     btnPlayAgain: document.getElementById("btn-play-again"),
+    btnEndingMenu: document.getElementById("btn-ending-menu"),
     touchJoystick: document.getElementById("touch-joystick"),
     touchStick: document.getElementById("touch-stick"),
     tbtnInteract: document.getElementById("tbtn-interact"),
     tbtnFlash: document.getElementById("tbtn-flash"),
     tbtnRun: document.getElementById("tbtn-run"),
     tbtnCrouch: document.getElementById("tbtn-crouch"),
-    btnChapters: document.getElementById("btn-chapters"),
-    modalChapters: document.getElementById("modal-chapters"),
-    chaptersList: document.getElementById("chapters-list"),
-    btnChaptersClose: document.getElementById("btn-chapters-close"),
-    chapterLabel: document.getElementById("chapter-label"),
-    chapterCard: document.getElementById("chapter-card"),
-    chapterCardKicker: document.getElementById("chapter-card-kicker"),
-    chapterCardTitle: document.getElementById("chapter-card-title"),
-    evidenceCount: document.getElementById("evidence-count"),
-    endingEyebrow: document.getElementById("ending-eyebrow"),
-    endingTitle: document.getElementById("ending-title"),
-    endingStats: document.getElementById("ending-stats"),
-    endingBody: document.getElementById("ending-body")
+    setSens: document.getElementById("set-sens"),
+    valSens: document.getElementById("val-sens"),
+    setMaster: document.getElementById("set-master"),
+    valMaster: document.getElementById("val-master"),
+    setMusic: document.getElementById("set-music"),
+    valMusic: document.getElementById("val-music"),
+    setSfx: document.getElementById("set-sfx"),
+    valSfx: document.getElementById("val-sfx")
   };
+
+  // Load Settings
+  const defaultSettings = {
+    quality: isSoftwareGl ? "low" : "ultra",
+    shadows: isSoftwareGl ? "off" : "high",
+    sensitivity: 1.0,
+    master: 82,
+    music: 65,
+    sfx: 85,
+    uiScale: "normal",
+    touchMode: "auto"
+  };
+
+  let settings = (function () {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (raw) return Object.assign({}, defaultSettings, JSON.parse(raw));
+    } catch (e) {}
+    return Object.assign({}, defaultSettings);
+  })();
+
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+  }
 
   // Three.js Setup (r128)
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x090d11);
-  scene.fog = new THREE.FogExp2(0x090d11, 0.048);
+  scene.background = new THREE.Color(0x070b10);
+  scene.fog = new THREE.FogExp2(0x070b10, 0.036);
 
-  const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 130);
+  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 140);
   camera.rotation.order = "YXZ";
   scene.add(camera);
 
@@ -103,11 +165,9 @@
     powerPreference: "high-performance"
   });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
-  renderer.shadowMap.enabled = !isSoftwareGl;
+  renderer.toneMappingExposure = 1.18;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   el.canvasWrap.appendChild(renderer.domElement);
 
@@ -116,28 +176,21 @@
   const world = window.TLN_WORLD.build(scene, textures, isSoftwareGl);
   const watcher = window.TLN_WATCHER.create(scene);
 
-  // Flashlight attached to camera (SpotLight + subtle volumetric light cone)
-  const flashlight = new THREE.SpotLight(0xfff1d6, 2.8, 28, Math.PI / 5.2, 0.55, 1.5);
+  // Flashlight attached to camera
+  const flashlight = new THREE.SpotLight(0xfff1d4, 3.0, 30, Math.PI / 5.0, 0.58, 1.45);
   flashlight.position.set(0.18, -0.14, 0.08);
-  flashlight.target.position.set(0, -0.1, -6);
-  if (!isSoftwareGl) {
-    flashlight.castShadow = true;
-    flashlight.shadow.mapSize.width = 512;
-    flashlight.shadow.mapSize.height = 512;
-    flashlight.shadow.camera.near = 0.2;
-    flashlight.shadow.camera.far = 26;
-  }
+  flashlight.target.position.set(0, -0.1, -6.5);
   camera.add(flashlight);
   camera.add(flashlight.target);
 
-  // Soft volumetric cone visual attached in front of flashlight
-  const coneGeo = new THREE.ConeGeometry(1.85, 8.5, 16, 1, true);
-  coneGeo.translate(0, -4.25, 0);
+  // Soft volumetric cone visual
+  const coneGeo = new THREE.ConeGeometry(1.9, 8.8, 16, 1, true);
+  coneGeo.translate(0, -4.4, 0);
   coneGeo.rotateX(Math.PI / 2);
   const coneMat = new THREE.MeshBasicMaterial({
-    color: 0xffecc8,
+    color: 0xffecd0,
     transparent: true,
-    opacity: 0.032,
+    opacity: 0.035,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide
@@ -146,59 +199,122 @@
   flashCone.position.set(0.18, -0.14, -0.2);
   camera.add(flashCone);
 
-  // Soft close fill light so player never stares at a completely black screen
-  const ambientEye = new THREE.PointLight(0x4b5c6e, 0.24, 5.5, 2);
+  const ambientEye = new THREE.PointLight(0x4b5f73, 0.28, 6.2, 2);
   camera.add(ambientEye);
+
+  function applySettings() {
+    if (isSoftwareGl) {
+      renderer.setPixelRatio(1);
+      renderer.shadowMap.enabled = false;
+      flashlight.castShadow = false;
+    } else {
+      const pr = settings.quality === "low" ? 0.85 : settings.quality === "medium" ? 1.25 : Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(pr);
+      const shOn = settings.shadows !== "off" && settings.quality !== "low";
+      renderer.shadowMap.enabled = shOn;
+      flashlight.castShadow = shOn;
+      if (shOn) {
+        const s = settings.shadows === "high" ? 1024 : 512;
+        if (flashlight.shadow.mapSize.width !== s) {
+          flashlight.shadow.mapSize.width = s;
+          flashlight.shadow.mapSize.height = s;
+          if (flashlight.shadow.map) { flashlight.shadow.map.dispose(); flashlight.shadow.map = null; }
+        }
+      }
+    }
+    world.setQualityPreset(settings.quality);
+    AUDIO.setVolumes({
+      master: settings.master / 100,
+      music: settings.music / 100,
+      sfx: settings.sfx / 100
+    });
+    document.body.classList.remove("ui-small", "ui-normal", "ui-large");
+    document.body.classList.add("ui-" + (settings.uiScale || "normal"));
+
+    document.body.classList.remove("touch-forced-off");
+    if (settings.touchMode === "on") document.body.classList.add("touch-enabled");
+    else if (settings.touchMode === "off") document.body.classList.add("touch-forced-off");
+
+    // Sync UI widgets
+    syncSegmented("set-quality", settings.quality);
+    syncSegmented("set-shadows", settings.shadows);
+    syncSegmented("set-uiscale", settings.uiScale);
+    syncSegmented("set-touch", settings.touchMode);
+    el.setSens.value = String(settings.sensitivity);
+    el.valSens.textContent = Number(settings.sensitivity).toFixed(1);
+    el.setMaster.value = String(settings.master);
+    el.valMaster.textContent = settings.master + "%";
+    el.setMusic.value = String(settings.music);
+    el.valMusic.textContent = settings.music + "%";
+    el.setSfx.value = String(settings.sfx);
+    el.valSfx.textContent = settings.sfx + "%";
+  }
+
+  function syncSegmented(id, val) {
+    const wrap = document.getElementById(id);
+    if (!wrap) return;
+    wrap.querySelectorAll("button").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-val") === val);
+    });
+  }
 
   // Game State
   let gameMode = "title"; // title | playing | paused | modal | caught | ending
+  let modalReturnMode = "playing";
   let yaw = 0;
   let pitch = -0.02;
-  const playerPos = new THREE.Vector3(0, 0, 40);
-  let eyeHeight = 1.66;
+  const playerPos = new THREE.Vector3(0, 0, 54);
+  let eyeHeight = 1.32;
   let bobTimer = 0;
   let stepTimer = 0;
-  let currentZoneId = "village";
+  let currentZoneId = "road";
   let toastTimer = 0;
   let subtitleTimer = 0;
   let tapeQueue = [];
   let tapeTimer = 0;
   let chapterCardTimer = 0;
   let pendingCinematicText = "";
-  let pendingUnlockExit = false;
   let safeInput = "";
-  let chairScare = 0;
-  let ambientEventTimer = 18;
+  let lightningTimer = 9;
+  let lightningFlash = 0;
+  let ambientTimer = 20;
   let elapsed = 0;
   let lastTime = performance.now();
+  let frameId = 0;
 
   let state = createDefaultState();
 
   function createDefaultState() {
     return {
-      pos: { x: 0, y: 0, z: 40 },
+      pos: { x: 0, y: 0, z: 54 },
       yaw: 0,
+      inCar: true,
       chapter: 1,
       battery: 100,
+      spareBatteries: 0,
       flashlightOn: true,
       stamina: 100,
       sanity: 100,
       inventory: [],
       collectedIds: [],
       readDocs: [],
+      heardTapes: [],
       evidenceFound: [],
-      safeUnlocked: false,
-      fusesInstalled: 0,
-      powerRestored: false,
-      exitUnlocked: false,
-      checkpoint: { x: 0, y: 0, z: 40, yaw: 0, label: "Blackwood Village" },
+      hospKeypadUnlocked: false,
+      hospFusesInstalled: 0,
+      hospPowerOn: false,
+      checkpoint: { x: 0, y: 0, z: 54, yaw: 0, inCar: true, label: "الطريق الجبلي المظلم" },
       events: {
-        orphanageEntered: false,
-        officeEntered: false,
-        bedWatcherSeen: false,
-        dinClatterDone: false,
-        basementEntered: false,
-        labEntered: false
+        roadVoiceHeard: false,
+        villageEntered: false,
+        house17Entered: false,
+        familyRoomShadow: false,
+        hospitalEntered: false,
+        forestEntered: false,
+        forestShadowSeen: false,
+        labEntered: false,
+        controlEntered: false,
+        survSeen: false
       }
     };
   }
@@ -206,408 +322,17 @@
   function showChapter(num) {
     const ch = STORY.chapters.find(function (c) { return c.num === num; });
     if (!ch) return;
-    if (num > state.chapter || el.chapterLabel.textContent.indexOf(ch.title) === -1) {
-      state.chapter = Math.max(state.chapter, num);
-    }
-    el.chapterLabel.textContent = "Chapter " + ch.num + " · " + ch.title;
-    el.chapterCardKicker.textContent = "CHAPTER " + ch.num + " · " + ch.duration;
-    el.chapterCardTitle.textContent = ch.title;
+    state.chapter = Math.max(state.chapter || 1, num);
+    el.chapterLabel.textContent = ch.title;
+    el.chapterCardKicker.textContent = "الفصل " + ch.num + " · " + ch.duration;
+    el.chapterCardTitle.textContent = ch.shortTitle;
     el.chapterCard.classList.add("show");
-    chapterCardTimer = 3.8;
+    chapterCardTimer = 3.9;
     AUDIO.playSting(false);
   }
 
   function updateEvidenceHud() {
-    if (el.evidenceCount) {
-      el.evidenceCount.textContent = state.evidenceFound.length + " / " + STORY.evidenceIds.length;
-    }
-  }
-
-  // Input Handling (Pointer Lock + Fallback Mouse Drag + Arrow Keys)
-  const keys = {};
-  let pointerLocked = false;
-  let draggingLook = false;
-  let lastMouseX = 0;
-  let lastMouseY = 0;
-
-  function requestLock() {
-    try {
-      if (renderer.domElement.requestPointerLock) {
-        renderer.domElement.requestPointerLock();
-      }
-    } catch (e) {
-      // Fallback drag/arrow look still works
-    }
-  }
-
-  document.addEventListener("pointerlockchange", function () {
-    pointerLocked = document.pointerLockElement === renderer.domElement;
-  });
-
-  window.addEventListener("mousemove", function (e) {
-    if (gameMode !== "playing") return;
-    if (pointerLocked) {
-      yaw -= e.movementX * 0.0022;
-      pitch = Math.max(-1.15, Math.min(1.15, pitch - e.movementY * 0.0022));
-    } else if (draggingLook) {
-      const dx = e.clientX - lastMouseX;
-      const dy = e.clientY - lastMouseY;
-      yaw -= dx * 0.004;
-      pitch = Math.max(-1.15, Math.min(1.15, pitch - dy * 0.004));
-      lastMouseX = e.clientX;
-      lastMouseY = e.clientY;
-    }
-  });
-
-  renderer.domElement.addEventListener("mousedown", function (e) {
-    AUDIO.init();
-    if (gameMode === "playing") {
-      if (!pointerLocked) requestLock();
-      draggingLook = true;
-      lastMouseX = e.clientX;
-      lastMouseY = e.clientY;
-    }
-  });
-
-  window.addEventListener("mouseup", function () {
-    draggingLook = false;
-  });
-
-  window.addEventListener("keydown", function (e) {
-    keys[e.code] = true;
-    AUDIO.init();
-
-    if (gameMode === "modal") {
-      if (e.code === "Escape" || e.code === "KeyI" || e.code === "Tab") {
-        e.preventDefault();
-        closeAllModals();
-      }
-      return;
-    }
-
-    if (gameMode === "paused" && e.code === "Escape") {
-      resumeGame();
-      return;
-    }
-
-    if (gameMode !== "playing") return;
-
-    if (e.code === "KeyF") {
-      toggleFlashlight();
-    } else if (e.code === "KeyE") {
-      tryInteract();
-    } else if (e.code === "KeyI" || e.code === "Tab") {
-      e.preventDefault();
-      openInventory();
-    } else if (e.code === "Escape" || e.code === "KeyP") {
-      pauseGame();
-    }
-  });
-
-  window.addEventListener("keyup", function (e) {
-    keys[e.code] = false;
-  });
-
-  // ── Touch Controls (Auto-detected for Phones & Tablets) ──
-  let touchMoveX = 0;
-  let touchMoveY = 0;
-  let touchRun = false;
-  let touchCrouch = false;
-  let joyTouchId = null;
-  let lookTouchId = null;
-  let lookTouchX = 0;
-  let lookTouchY = 0;
-
-  function enableTouchUI() {
-    if (!document.body.classList.contains("touch-enabled")) {
-      document.body.classList.add("touch-enabled");
-    }
-  }
-
-  if (
-    "ontouchstart" in window ||
-    navigator.maxTouchPoints > 0 ||
-    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
-  ) {
-    enableTouchUI();
-  }
-
-  window.addEventListener("touchstart", enableTouchUI, { passive: true, once: true });
-
-  function updateJoystick(touch) {
-    const rect = el.touchJoystick.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.36;
-    let dx = touch.clientX - cx;
-    let dy = touch.clientY - cy;
-    const dist = Math.hypot(dx, dy);
-    if (dist > maxR) {
-      dx = (dx / dist) * maxR;
-      dy = (dy / dist) * maxR;
-    }
-    el.touchStick.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px)";
-    touchMoveX = maxR > 0 ? dx / maxR : 0;
-    touchMoveY = maxR > 0 ? -dy / maxR : 0;
-  }
-
-  if (el.touchJoystick) {
-    el.touchJoystick.addEventListener("touchstart", function (e) {
-      e.preventDefault();
-      AUDIO.init();
-      enableTouchUI();
-      if (joyTouchId !== null) return;
-      const t = e.changedTouches[0];
-      joyTouchId = t.identifier;
-      updateJoystick(t);
-    }, { passive: false });
-
-    el.touchJoystick.addEventListener("touchmove", function (e) {
-      if (joyTouchId === null) return;
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        if (e.changedTouches[i].identifier === joyTouchId) {
-          e.preventDefault();
-          updateJoystick(e.changedTouches[i]);
-          break;
-        }
-      }
-    }, { passive: false });
-
-    const resetJoystick = function (e) {
-      if (joyTouchId === null) return;
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        if (e.changedTouches[i].identifier === joyTouchId) {
-          joyTouchId = null;
-          touchMoveX = 0;
-          touchMoveY = 0;
-          el.touchStick.style.transform = "translate(0px,0px)";
-          break;
-        }
-      }
-    };
-    el.touchJoystick.addEventListener("touchend", resetJoystick, { passive: true });
-    el.touchJoystick.addEventListener("touchcancel", resetJoystick, { passive: true });
-  }
-
-  renderer.domElement.addEventListener("touchstart", function (e) {
-    AUDIO.init();
-    enableTouchUI();
-    if (gameMode !== "playing" || lookTouchId !== null) return;
-    const t = e.changedTouches[0];
-    lookTouchId = t.identifier;
-    lookTouchX = t.clientX;
-    lookTouchY = t.clientY;
-  }, { passive: true });
-
-  renderer.domElement.addEventListener("touchmove", function (e) {
-    if (gameMode !== "playing" || lookTouchId === null) return;
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      const t = e.changedTouches[i];
-      if (t.identifier === lookTouchId) {
-        e.preventDefault();
-        const dx = t.clientX - lookTouchX;
-        const dy = t.clientY - lookTouchY;
-        yaw -= dx * 0.0052;
-        pitch = Math.max(-1.15, Math.min(1.15, pitch - dy * 0.0048));
-        lookTouchX = t.clientX;
-        lookTouchY = t.clientY;
-        break;
-      }
-    }
-  }, { passive: false });
-
-  const endLookTouch = function (e) {
-    if (lookTouchId === null) return;
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === lookTouchId) {
-        lookTouchId = null;
-        break;
-      }
-    }
-  };
-  renderer.domElement.addEventListener("touchend", endLookTouch, { passive: true });
-  renderer.domElement.addEventListener("touchcancel", endLookTouch, { passive: true });
-
-  if (el.tbtnInteract) {
-    el.tbtnInteract.addEventListener("touchstart", function (e) {
-      e.preventDefault();
-      AUDIO.init();
-      if (gameMode === "playing") tryInteract();
-    }, { passive: false });
-    el.tbtnInteract.addEventListener("click", function () {
-      if (gameMode === "playing") tryInteract();
-    });
-  }
-  if (el.tbtnFlash) {
-    el.tbtnFlash.addEventListener("touchstart", function (e) {
-      e.preventDefault();
-      AUDIO.init();
-      if (gameMode === "playing") toggleFlashlight();
-    }, { passive: false });
-    el.tbtnFlash.addEventListener("click", function () {
-      if (gameMode === "playing") toggleFlashlight();
-    });
-  }
-  if (el.tbtnRun) {
-    const toggleRun = function (e) {
-      e.preventDefault();
-      touchRun = !touchRun;
-      el.tbtnRun.classList.toggle("active", touchRun);
-    };
-    el.tbtnRun.addEventListener("touchstart", toggleRun, { passive: false });
-    el.tbtnRun.addEventListener("click", function () {
-      touchRun = !touchRun;
-      el.tbtnRun.classList.toggle("active", touchRun);
-    });
-  }
-  if (el.tbtnCrouch) {
-    const toggleCrouch = function (e) {
-      e.preventDefault();
-      touchCrouch = !touchCrouch;
-      if (touchCrouch) {
-        touchRun = false;
-        el.tbtnRun.classList.remove("active");
-      }
-      el.tbtnCrouch.classList.toggle("active", touchCrouch);
-    };
-    el.tbtnCrouch.addEventListener("touchstart", toggleCrouch, { passive: false });
-    el.tbtnCrouch.addEventListener("click", function () {
-      touchCrouch = !touchCrouch;
-      if (touchCrouch) {
-        touchRun = false;
-        el.tbtnRun.classList.remove("active");
-      }
-      el.tbtnCrouch.classList.toggle("active", touchCrouch);
-    });
-  }
-
-  // ── Gamepad Support (Xbox / PlayStation / Generic Standard Mapping) ──
-  let gpPrevButtons = [];
-  let gpCrouchToggle = false;
-  let gpNotifiedIndex = -1;
-
-  function applyDeadzone(v, dz) {
-    const a = Math.abs(v || 0);
-    if (a < dz) return 0;
-    return Math.sign(v) * ((a - dz) / (1 - dz));
-  }
-
-  function pollGamepad() {
-    if (!navigator.getGamepads) return { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, crouch: false };
-    const pads = navigator.getGamepads();
-    let pad = null;
-    for (let i = 0; i < pads.length; i++) {
-      if (pads[i] && pads[i].connected) {
-        pad = pads[i];
-        break;
-      }
-    }
-    if (!pad) {
-      gpPrevButtons = [];
-      return { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, crouch: false };
-    }
-
-    if (gpNotifiedIndex !== pad.index) {
-      gpNotifiedIndex = pad.index;
-      showToast("Gamepad connected: " + (pad.id || "Controller").slice(0, 32));
-    }
-
-    const pressed = function (idx) {
-      return !!(pad.buttons[idx] && pad.buttons[idx].pressed);
-    };
-    const justPressed = function (idx) {
-      return pressed(idx) && !gpPrevButtons[idx];
-    };
-
-    const moveX = applyDeadzone(pad.axes[0], 0.16) + (pressed(15) ? 1 : 0) - (pressed(14) ? 1 : 0);
-    const moveY = -applyDeadzone(pad.axes[1], 0.16) + (pressed(12) ? 1 : 0) - (pressed(13) ? 1 : 0);
-    const lookX = applyDeadzone(pad.axes[2], 0.16);
-    const lookY = applyDeadzone(pad.axes[3], 0.16);
-    const run = pressed(5) || pressed(7) || pressed(10); // RB / RT / L3
-
-    if (justPressed(0) || justPressed(9)) {
-      AUDIO.init();
-      if (gameMode === "title") {
-        startNewGame();
-      } else if (gameMode === "caught") {
-        el.btnRetryCheckpoint.click();
-      } else if (gameMode === "ending") {
-        startNewGame();
-      } else if (gameMode === "paused" && justPressed(9)) {
-        resumeGame();
-      } else if (gameMode === "paused" && justPressed(0)) {
-        resumeGame();
-      } else if (gameMode === "modal" && justPressed(0)) {
-        closeAllModals();
-      } else if (gameMode === "playing") {
-        if (justPressed(9)) pauseGame();
-        else if (justPressed(0)) tryInteract();
-      }
-    } else if (justPressed(1)) {
-      // B / Circle: close modal/pause or toggle crouch
-      if (gameMode === "modal") closeAllModals();
-      else if (gameMode === "paused") resumeGame();
-      else if (gameMode === "playing") gpCrouchToggle = !gpCrouchToggle;
-    } else if (justPressed(2) && gameMode === "playing") {
-      // X / Square: toggle flashlight
-      toggleFlashlight();
-    } else if (justPressed(3) && (gameMode === "playing" || gameMode === "modal")) {
-      // Y / Triangle: toggle inventory
-      if (gameMode === "modal") closeAllModals();
-      else openInventory();
-    } else if (justPressed(8)) {
-      // Select / View: mute toggle
-      el.btnMute.click();
-    }
-
-    gpPrevButtons = pad.buttons.map(function (b) { return !!b.pressed; });
-    return {
-      moveX: Math.max(-1, Math.min(1, moveX)),
-      moveY: Math.max(-1, Math.min(1, moveY)),
-      lookX,
-      lookY,
-      run,
-      crouch: gpCrouchToggle
-    };
-  }
-
-  window.addEventListener("gamepadconnected", function (e) {
-    gpNotifiedIndex = e.gamepad.index;
-    showToast("Gamepad connected.");
-  });
-  window.addEventListener("gamepaddisconnected", function () {
-    gpNotifiedIndex = -1;
-    gpPrevButtons = [];
-    showToast("Gamepad disconnected.");
-  });
-
-  window.addEventListener("resize", function () {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-
-  // UI Helpers
-  function showToast(msg, dur) {
-    el.toastBox.textContent = msg;
-    el.toastBox.classList.add("show");
-    toastTimer = dur || 3.2;
-  }
-
-  function showSubtitle(msg, dur) {
-    el.subtitleBar.textContent = msg;
-    el.subtitleBar.classList.add("show");
-    subtitleTimer = dur || 4.0;
-  }
-
-  function toggleFlashlight() {
-    if (!state.flashlightOn && state.battery <= 0.5) {
-      AUDIO.playFlashlightClick(false);
-      showToast("Flashlight battery is depleted.");
-      return;
-    }
-    state.flashlightOn = !state.flashlightOn;
-    AUDIO.playFlashlightClick(state.flashlightOn);
+    el.evidenceCount.textContent = state.evidenceFound.length + " / " + STORY.evidenceIds.length;
   }
 
   function saveGame(silent) {
@@ -617,84 +342,108 @@
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
       if (!silent) {
         AUDIO.playSaveChime();
-        showToast("Progress saved.");
+        showToast("تم حفظ التقدم بنجاح.");
       }
       el.btnContinue.disabled = false;
-    } catch (e) {
-      // Ignore storage errors
-    }
+    } catch (e) {}
   }
 
   function loadSavedState() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return null;
-      return JSON.parse(raw);
-    } catch (e) {
-      return null;
-    }
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
   }
 
   function applyLoadedState(saved) {
     state = Object.assign(createDefaultState(), saved);
+    state.events = Object.assign(createDefaultState().events, saved.events || {});
     playerPos.set(state.pos.x, state.pos.y, state.pos.z);
     yaw = state.yaw || 0;
     pitch = 0;
 
-    // Remove already collected items/docs/tapes from world
+    // Reset & restore pickups
     world.interactables.forEach(function (hit) {
+      hit.userData.collected = false;
       const info = hit.userData.interact;
+      if (info && info.meshGroup) info.meshGroup.visible = true;
       if (!info) return;
       const key = info.docId || info.tapeId || (info.itemId ? info.itemId + "_" + Math.round(hit.position.x) + "_" + Math.round(hit.position.z) : null);
       if (key && state.collectedIds.indexOf(key) !== -1) {
         if (info.meshGroup) info.meshGroup.visible = false;
-        hit.visible = false;
         hit.userData.collected = true;
       }
     });
 
     world.resetDoors();
-    if (state.safeUnlocked && world.doors.basement) {
-      world.doors.basement.unlocked = true;
-    }
-    if (state.inventory.indexOf("key_director") !== -1 && world.doors.director) {
-      world.doors.director.unlocked = true;
-    }
-    if (state.inventory.indexOf("key_archive") !== -1 && world.doors.archive) {
-      world.doors.archive.unlocked = true;
-    }
-    world.updateFuseIndicators(state.fusesInstalled);
-    world.setPowerRestored(state.powerRestored);
-    world.setExitUnlocked(!!state.exitUnlocked);
-    el.fuseCount.textContent = state.fusesInstalled + " / 3";
+    world.resetDrawers();
+
+    if (state.inventory.indexOf("key_house17") !== -1 && world.doors.house17) world.doors.house17.unlocked = true;
+    if (state.inventory.indexOf("key_family_room") !== -1 && world.doors.family_room) world.doors.family_room.unlocked = true;
+    if (state.inventory.indexOf("key_hospital") !== -1 && world.doors.hospital) world.doors.hospital.unlocked = true;
+    if (state.inventory.indexOf("key_forest_gate") !== -1 && world.doors.forest_gate) world.doors.forest_gate.unlocked = true;
+    if (state.hospKeypadUnlocked && world.doors.hosp_quarantine) world.doors.hosp_quarantine.unlocked = true;
+    world.setHospitalPower(state.hospPowerOn, state.hospFusesInstalled);
+    world.setEmergencyMode(state.chapter >= 8);
+
     updateEvidenceHud();
     const curCh = STORY.chapters.find(function (c) { return c.num === (state.chapter || 1); });
-    if (curCh && el.chapterLabel) {
-      el.chapterLabel.textContent = "Chapter " + curCh.num + " · " + curCh.title;
+    if (curCh) el.chapterLabel.textContent = curCh.title;
+
+    currentZoneId = world.getZoneId(playerPos.x, playerPos.y, playerPos.z);
+    const zInfo = STORY.zones.find(function (z) { return z.id === currentZoneId; });
+    if (zInfo) {
+      el.zoneName.textContent = zInfo.name;
+      AUDIO.setAmbience(zInfo.ambience);
+      scene.fog.color.setHex(zInfo.fogColor);
+      scene.background.setHex(zInfo.fogColor);
+      scene.fog.density = zInfo.fogDensity;
     }
+
     watcher.hide();
-    if (state.events.basementEntered && !state.events.labEntered) {
-      watcher.startHunting("basement");
+    if (currentZoneId === "lab" || currentZoneId === "control") {
+      if (state.chapter >= 8) {
+        watcher.startHunting([{ x: -6, y: -4, z: -36 }, { x: 6, y: -4, z: -36 }, { x: 0, y: -4, z: -45 }], -4.0);
+      }
     }
   }
 
   function startNewGame() {
     AUDIO.init();
     localStorage.removeItem(SAVE_KEY);
-    // Re-show all pickups
-    world.interactables.forEach(function (hit) {
-      hit.userData.collected = false;
-      const info = hit.userData.interact;
-      if (info && info.meshGroup) info.meshGroup.visible = true;
-    });
     state = createDefaultState();
     applyLoadedState(state);
-    chairScare = 0;
-    pendingCinematicText = "";
-    pendingUnlockExit = false;
     enterPlayingMode();
     showChapter(1);
-    showSubtitle("Adam Carter: \"An anonymous letter led me to Blackwood. My car's right ahead on the road.\"", 5.5);
+    AUDIO.playPhoneAlert();
+    showSubtitle("آدم: «توقفت السيارة فجأة وسط الطريق... وصلتني رسالة من يوسف رغم انقطاع الإشارة.»", 5.8);
+  }
+
+  function startAtChapter(num) {
+    AUDIO.init();
+    const ch = STORY.chapters.find(function (c) { return c.num === num; });
+    if (!ch) return;
+    state = createDefaultState();
+    state.chapter = num;
+    state.pos = { x: ch.spawn.x, y: ch.spawn.y, z: ch.spawn.z };
+    state.yaw = ch.spawn.yaw || 0;
+    state.inCar = !!ch.spawn.inCar;
+    state.checkpoint = { x: ch.spawn.x, y: ch.spawn.y, z: ch.spawn.z, yaw: state.yaw, inCar: state.inCar, label: ch.shortTitle };
+
+    // Grant prerequisite keys/progress cleanly for jumped chapter
+    if (num >= 2) { state.evidenceFound.push("doc_youssef_sms"); state.readDocs.push("doc_youssef_sms"); state.events.villageEntered = true; }
+    if (num >= 3) { state.inventory.push("key_house17"); state.evidenceFound.push("doc_family_photo"); state.readDocs.push("doc_family_photo"); state.events.house17Entered = true; }
+    if (num >= 4) { state.inventory.push("key_family_room", "key_hospital"); state.evidenceFound.push("doc_father_diary", "doc_youssef_letter"); state.readDocs.push("doc_father_diary", "doc_youssef_letter"); state.events.hospitalEntered = true; }
+    if (num >= 5) { state.inventory.push("key_forest_gate"); state.hospKeypadUnlocked = true; state.hospPowerOn = true; state.hospFusesInstalled = 2; state.evidenceFound.push("doc_samer_report"); state.readDocs.push("doc_samer_report"); state.events.forestEntered = true; }
+    if (num >= 6) { state.evidenceFound.push("doc_lab_experiment"); state.readDocs.push("doc_lab_experiment"); state.events.labEntered = true; }
+    if (num >= 7) { state.events.controlEntered = true; }
+    if (num >= 8) { state.evidenceFound.push("doc_surveillance_log"); state.readDocs.push("doc_surveillance_log"); state.events.survSeen = true; }
+
+    applyLoadedState(state);
+    closeAllModals();
+    enterPlayingMode();
+    showChapter(num);
+    saveGame(true);
   }
 
   function continueGame() {
@@ -703,7 +452,7 @@
     if (!saved) { startNewGame(); return; }
     applyLoadedState(saved);
     enterPlayingMode();
-    showToast("Checkpoint restored: " + (state.checkpoint.label || "Blackwood"));
+    showToast("تمت استعادة آخر نقطة حفظ.");
   }
 
   function enterPlayingMode() {
@@ -712,9 +461,24 @@
     el.modalPause.classList.add("hidden");
     el.modalCaught.classList.add("hidden");
     el.modalEnding.classList.add("hidden");
+    el.modalChoice.classList.add("hidden");
     el.hud.classList.remove("hidden");
     el.crosshair.classList.remove("hidden");
     requestLock();
+  }
+
+  function returnToTitle() {
+    gameMode = "title";
+    if (document.exitPointerLock) document.exitPointerLock();
+    closeAllModals();
+    el.modalPause.classList.add("hidden");
+    el.modalEnding.classList.add("hidden");
+    el.modalCaught.classList.add("hidden");
+    el.hud.classList.add("hidden");
+    el.crosshair.classList.add("hidden");
+    el.chapterCard.classList.remove("show");
+    el.titleScreen.classList.remove("hidden");
+    el.btnContinue.disabled = !loadSavedState();
   }
 
   function pauseGame() {
@@ -729,34 +493,72 @@
     requestLock();
   }
 
+  function openOverlayModal(node) {
+    modalReturnMode = el.titleScreen.classList.contains("hidden") ? (el.modalPause.classList.contains("hidden") ? "playing" : "paused") : "title";
+    gameMode = "modal";
+    if (document.exitPointerLock) document.exitPointerLock();
+    node.classList.remove("hidden");
+  }
+
   function closeAllModals() {
-    el.modalDoc.classList.add("hidden");
-    el.modalInv.classList.add("hidden");
-    el.modalSafe.classList.add("hidden");
-    if (el.modalChapters) el.modalChapters.classList.add("hidden");
-    if (pendingUnlockExit) {
-      pendingUnlockExit = false;
-      state.exitUnlocked = true;
-      world.setExitUnlocked(true);
-      AUDIO.playPowerUp();
-      saveGame(true);
-      showToast("Emergency Exit UNLOCKED — head to the east Laboratory door!");
-    }
+    [el.modalChapters, el.modalSettings, el.modalControls, el.modalAbout, el.modalPhone, el.modalDoc, el.modalInv, el.modalMap, el.modalSafe, el.modalChoice].forEach(function (m) {
+      if (m) m.classList.add("hidden");
+    });
     if (pendingCinematicText) {
-      showSubtitle(pendingCinematicText, 5.2);
+      showSubtitle(pendingCinematicText, 5.4);
       pendingCinematicText = "";
     }
-    if (el.titleScreen.classList.contains("hidden")) {
+    if (!el.titleScreen.classList.contains("hidden")) {
+      gameMode = "title";
+    } else if (!el.modalPause.classList.contains("hidden")) {
+      gameMode = "paused";
+    } else if (!el.modalEnding.classList.contains("hidden")) {
+      gameMode = "ending";
+    } else {
       gameMode = "playing";
       requestLock();
     }
   }
 
+  // Toast & Subtitle
+  function showToast(msg, dur) {
+    el.toastBox.textContent = msg;
+    el.toastBox.classList.add("show");
+    toastTimer = dur || 3.4;
+  }
+
+  function showSubtitle(msg, dur) {
+    el.subtitleBar.textContent = msg;
+    el.subtitleBar.classList.add("show");
+    subtitleTimer = dur || 4.8;
+  }
+
+  function toggleFlashlight() {
+    if (!state.flashlightOn && state.battery <= 0.5) {
+      AUDIO.playFlashlightClick(false);
+      showToast("بطارية المصباح فارغة! افتح الحقيبة (I) أو ابحث عن بطارية.");
+      return;
+    }
+    state.flashlightOn = !state.flashlightOn;
+    AUDIO.playFlashlightClick(state.flashlightOn);
+  }
+
+  // Modals: Phone, Document, Inventory, Map, Keypad, Choice
+  function openPhoneModal() {
+    AUDIO.playPhoneAlert();
+    openOverlayModal(el.modalPhone);
+    if (state.evidenceFound.indexOf("doc_youssef_sms") === -1) {
+      state.evidenceFound.push("doc_youssef_sms");
+      if (state.readDocs.indexOf("doc_youssef_sms") === -1) state.readDocs.push("doc_youssef_sms");
+      updateEvidenceHud();
+      saveGame(true);
+    }
+    pendingCinematicText = "آدم: «مستحيل... هذا رقم يوسف! عليّ الخروج من السيارة والتوجه إلى بوابة وادي الظلال.»";
+  }
+
   function openDocument(docId) {
     const doc = STORY.documents[docId];
     if (!doc) return;
-    gameMode = "modal";
-    if (document.exitPointerLock) document.exitPointerLock();
     AUDIO.playPickup();
     el.docTitle.textContent = doc.title;
     el.docMeta.textContent = doc.meta;
@@ -770,21 +572,22 @@
     if (doc.evidence && state.evidenceFound.indexOf(docId) === -1) {
       state.evidenceFound.push(docId);
       updateEvidenceHud();
-      showToast("Evidence recorded (" + state.evidenceFound.length + "/" + STORY.evidenceIds.length + ")");
       AUDIO.playSaveChime();
+      showToast("تم تسجيل دليل جديد (" + state.evidenceFound.length + "/" + STORY.evidenceIds.length + ")");
     }
     pendingCinematicText = doc.cinematic || "";
-    pendingUnlockExit = !!doc.unlocksExit;
     saveGame(true);
-    el.modalDoc.classList.remove("hidden");
+    openOverlayModal(el.modalDoc);
   }
 
   function openInventory() {
-    gameMode = "modal";
-    if (document.exitPointerLock) document.exitPointerLock();
+    el.invEvText.textContent = state.evidenceFound.length + " / " + STORY.evidenceIds.length;
+    el.invBatCount.textContent = String(state.spareBatteries || 0);
+    el.btnUseBattery.disabled = (state.spareBatteries || 0) <= 0 || state.battery >= 99;
+
     el.invItems.innerHTML = "";
     if (state.inventory.length === 0) {
-      el.invItems.innerHTML = '<p class="empty-note">No items collected yet.</p>';
+      el.invItems.innerHTML = '<p class="empty-note">لا توجد مفاتيح أو عناصر بعد.</p>';
     } else {
       state.inventory.forEach(function (id) {
         const meta = STORY.items[id] || { name: id, desc: "" };
@@ -794,9 +597,10 @@
         el.invItems.appendChild(div);
       });
     }
+
     el.invDocs.innerHTML = "";
-    if (state.readDocs.length === 0) {
-      el.invDocs.innerHTML = '<p class="empty-note">No documents found yet.</p>';
+    if (state.readDocs.length === 0 && state.heardTapes.length === 0) {
+      el.invDocs.innerHTML = '<p class="empty-note">لم تعثر على مذكرات أو تسجيلات بعد.</p>';
     } else {
       state.readDocs.forEach(function (id) {
         const doc = STORY.documents[id];
@@ -804,28 +608,88 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "inv-doc-btn";
-        btn.textContent = doc.title;
+        btn.textContent = "📄 " + doc.title;
         btn.addEventListener("click", function () {
           el.modalInv.classList.add("hidden");
           openDocument(id);
         });
         el.invDocs.appendChild(btn);
       });
+      state.heardTapes.forEach(function (tid) {
+        const tape = STORY.tapes[tid];
+        if (!tape) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "inv-doc-btn";
+        btn.textContent = "📼 " + tape.title;
+        btn.addEventListener("click", function () {
+          closeAllModals();
+          AUDIO.playTapeClick();
+          tapeQueue = tape.lines.slice();
+          tapeTimer = 0.05;
+        });
+        el.invDocs.appendChild(btn);
+      });
     }
-    el.modalInv.classList.remove("hidden");
+    openOverlayModal(el.modalInv);
   }
 
-  function openSafeModal() {
-    if (state.safeUnlocked) {
-      showToast("The safe is already unlocked.");
-      return;
+  function drawMiniMap() {
+    const c = el.mapCanvas;
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = "#080d12";
+    ctx.fillRect(0, 0, c.width, c.height);
+
+    // Map world X:-30..30 -> 20..400, Z:-56..62 -> 20..440
+    const mx = function (x) { return 210 + x * 6.2; };
+    const mz = function (z) { return 225 + z * 3.55; };
+
+    function box(x1, z1, x2, z2, fill, stroke, label) {
+      const rx = mx(x1), ry = mz(z1), rw = mx(x2) - rx, rh = mz(z2) - ry;
+      ctx.fillStyle = fill; ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.strokeRect(rx, ry, rw, rh);
+      if (label) {
+        ctx.fillStyle = "#e8dfd0";
+        ctx.font = "bold 11px Cairo, Tahoma";
+        ctx.textAlign = "center";
+        ctx.fillText(label, rx + rw / 2, ry + rh / 2 + 4);
+      }
     }
-    gameMode = "modal";
-    if (document.exitPointerLock) document.exitPointerLock();
+
+    box(-14, -54, 14, -42, "#24161a", "#c94242", "التحكم والمراقبة");
+    box(-14, -42, 14, -31.5, "#102424", "#4cc2b0", "المختبر السري");
+    box(-16, -24, 16, 8, "#0f1e14", "#3d6e4c", "الغابة السوداء");
+    box(-11, 8, 11, 44, "#1a1815", "#7d6d55", "ساحة وادي الظلال");
+    box(-27, 11, -11, 25, "#261b12", "#c8964a", "المنزل 17");
+    box(11, 11, 27, 27, "#112222", "#52b3a5", "المستشفى");
+    box(-5, 44, 5, 60, "#191c22", "#6e7a8a", "الطريق");
+
+    // Landmarks dots
+    ctx.fillStyle = "#e0b050";
+    ctx.beginPath(); ctx.arc(mx(-7.5), mz(12.2), 4, 0, Math.PI * 2); ctx.fill(); // Mosque
+    ctx.fillStyle = "#c04040";
+    ctx.beginPath(); ctx.arc(mx(0), mz(-52.4), 5, 0, Math.PI * 2); ctx.fill(); // Console
+
+    // Player Marker
+    const px = mx(playerPos.x), pz = mz(playerPos.z);
+    ctx.save();
+    ctx.translate(px, pz);
+    ctx.rotate(-yaw);
+    ctx.fillStyle = "#ffe588";
+    ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(6, 7); ctx.lineTo(-6, 7); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    const zInfo = STORY.zones.find(function (z) { return z.id === currentZoneId; });
+    el.mapZoneText.textContent = zInfo ? zInfo.name : "وادي الظلال";
+  }
+
+  function openKeypad() {
     safeInput = "";
     el.safeDisplay.textContent = "----";
-    el.safeMsg.textContent = "Enter the 4-digit 1998 incident time.";
-    el.modalSafe.classList.remove("hidden");
+    el.safeMsg.textContent = "أدخل الأرقام الأربعة للوقت الذي توقفت فيه ساعات القرية.";
+    openOverlayModal(el.modalSafe);
   }
 
   document.querySelectorAll(".pad-key").forEach(function (btn) {
@@ -837,16 +701,20 @@
       } else if (k === "OK") {
         if (safeInput === STORY.safeCode) {
           AUDIO.playSaveChime();
-          state.safeUnlocked = true;
-          if (state.inventory.indexOf("key_basement") === -1) state.inventory.push("key_basement");
-          if (world.doors.basement) world.doors.basement.unlocked = true;
+          state.hospKeypadUnlocked = true;
+          if (world.doors.hosp_quarantine) {
+            world.doors.hosp_quarantine.unlocked = true;
+            world.doors.hosp_quarantine.open = true;
+          }
           saveGame(true);
           el.modalSafe.classList.add("hidden");
-          showToast("Safe unlocked! Obtained Iron Basement Key.");
-          openDocument("doc_director_confession");
+          gameMode = "playing";
+          requestLock();
+          showToast("تم فتح غرفة الحجر! (شيفرة 0317)");
+          AUDIO.playDoorCreak(true);
         } else {
           AUDIO.playBeep(190, 0.28);
-          el.safeMsg.textContent = "Incorrect code. Check the stopped Dining Room clock.";
+          el.safeMsg.textContent = "شيفرة خاطئة. تذكر الوقت المتوقف على ساعة القرية والمنزل 17.";
           safeInput = "";
         }
       } else if (safeInput.length < 4) {
@@ -857,21 +725,31 @@
     });
   });
 
-  function triggerEnding() {
+  function triggerEnding(choiceType) {
+    el.modalChoice.classList.add("hidden");
     gameMode = "ending";
     if (document.exitPointerLock) document.exitPointerLock();
+
     const evCount = state.evidenceFound.length;
     const evTotal = STORY.evidenceIds.length;
-    const isTrue = evCount >= 5;
-    const data = isTrue ? STORY.endings.true : STORY.endings.incomplete;
+    let endKey = "disappearance";
+    if (choiceType === "listen") {
+      endKey = "last_message";
+    } else if (choiceType === "shutdown" && evCount >= 6) {
+      endKey = "truth";
+    } else {
+      endKey = "disappearance";
+    }
+    const endData = STORY.endings[endKey];
+    AUDIO.triggerSilence(1.6);
+    setTimeout(function () { AUDIO.playSting(true); }, 300);
+    watcher.appearAt(0, -4.0, -47.0, "observing", 999);
 
-    AUDIO.playSting(true);
-    watcher.appearAt(-6.0, -3.8, -41.1, "observing", 999);
-    el.endingEyebrow.textContent = data.eyebrow;
-    el.endingTitle.textContent = data.title;
-    el.endingStats.textContent = "Evidence Collected: " + evCount + " / " + evTotal + " · Documents Read: " + state.readDocs.length;
+    el.endingEyebrow.textContent = endData.eyebrow;
+    el.endingTitle.textContent = endData.title;
+    el.endingStats.textContent = "الأدلة: " + evCount + " / " + evTotal + " · الوثائق: " + state.readDocs.length + " · التسجيلات: " + state.heardTapes.length;
     el.endingBody.innerHTML = "";
-    data.paragraphs.forEach(function (p) {
+    endData.paragraphs.forEach(function (p) {
       const node = document.createElement("p");
       node.textContent = p;
       el.endingBody.appendChild(node);
@@ -885,7 +763,7 @@
 
   // Raycast Interaction
   const raycaster = new THREE.Raycaster();
-  raycaster.far = 3.2;
+  raycaster.far = 3.5;
   const _center = new THREE.Vector2(0, 0);
   let activeTarget = null;
 
@@ -897,96 +775,126 @@
       if (obj.userData.collected) continue;
       const info = obj.userData.interact;
       if (!info) continue;
+      if (info.type === "phone" && !state.inCar) continue;
+      if (info.type === "exit_car" && !state.inCar) continue;
       return { obj, info };
     }
     return null;
   }
 
   function tryInteract() {
-    if (!activeTarget) return;
+    if (!activeTarget) {
+      // Allow exiting car smoothly with E even if not aiming precisely at door handle
+      if (state.inCar) {
+        state.inCar = false;
+        playerPos.set(-1.75, 0, 54);
+        yaw = 0;
+        pitch = 0;
+        AUDIO.playDoorCreak(true);
+        showToast("خرجت من السيارة — اتجه شمالاً نحو بوابة القرية.");
+        saveGame(true);
+      }
+      return;
+    }
     const { obj, info } = activeTarget;
+
+    if (info.type === "phone") { openPhoneModal(); return; }
+    if (info.type === "exit_car") {
+      state.inCar = false;
+      playerPos.set(-1.75, 0, 54);
+      yaw = 0; pitch = 0;
+      AUDIO.playDoorCreak(true);
+      showToast("خرجت من السيارة — اتجه شمالاً نحو بوابة وادي الظلال.");
+      saveGame(true);
+      return;
+    }
 
     if (info.type === "door") {
       const door = world.doors[info.doorId];
       if (!door) return;
-      if (door.requiresPower && !state.powerRestored) {
-        AUDIO.playDoorLocked();
-        showToast("Power required. Insert 3 fuses into the basement breaker panel.");
+      if (door.keypad && !door.unlocked) {
+        openKeypad();
         return;
       }
       if (!door.unlocked && door.lockedKey) {
         if (state.inventory.indexOf(door.lockedKey) !== -1) {
           door.unlocked = true;
           AUDIO.playSaveChime();
-          showToast("Unlocked " + door.label + ".");
-          if (door.id === "director") {
-            state.checkpoint = { x: 0, y: 0, z: -8.0, yaw: 0, label: "Director's Office" };
-            saveGame(true);
-          }
+          showToast("تم فتح " + door.label + ".");
         } else {
           AUDIO.playDoorLocked();
-          const keyName = STORY.items[door.lockedKey] ? STORY.items[door.lockedKey].name : "a key";
-          showToast("Locked — requires " + keyName + ".");
+          const kn = STORY.items[door.lockedKey] ? STORY.items[door.lockedKey].name : "مفتاح";
+          showToast("مغلق — يحتاج إلى: " + kn);
           return;
         }
       }
       door.open = !door.open;
       AUDIO.playDoorCreak(door.open);
+      if (door.id === "family_room" && door.open && !state.events.familyRoomShadow) {
+        state.events.familyRoomShadow = true;
+        AUDIO.playSting(false, -0.4);
+        watcher.appearAt(-25.8, 0, 18.0, "observing", 2.8);
+        showSubtitle("آدم: «من هناك؟!... اختفى فور فتح الباب.»", 4.4);
+      }
       return;
     }
 
-    if (info.type === "safe") {
-      openSafeModal();
+    if (info.type === "drawer") {
+      const dr = world.drawers[info.drawerId];
+      if (!dr) return;
+      dr.open = !dr.open;
+      AUDIO.playDrawerSlide();
+      if (dr.open && !dr.taken && dr.itemId) {
+        dr.taken = true;
+        if (state.inventory.indexOf(dr.itemId) === -1) state.inventory.push(dr.itemId);
+        const im = STORY.items[dr.itemId];
+        AUDIO.playPickup();
+        showToast("وجدت داخل الدرج: " + (im ? im.name : dr.itemId));
+        saveGame(true);
+      }
       return;
     }
 
-    if (info.type === "exit") {
-      if (!state.exitUnlocked) {
+    if (info.type === "hospital_power") {
+      if (state.hospPowerOn) {
+        showToast("كهرباء المستشفى تعمل بالفعل.");
+        return;
+      }
+      const held = state.inventory.filter(function (id) { return id.indexOf("fuse_h") === 0; });
+      if (held.length === 0) {
         AUDIO.playDoorLocked();
-        showToast("Emergency Exit sealed. Read Subject 04's file on the exam table.");
+        showToast("اللوحة تحتاج إلى فيوزين (" + state.hospFusesInstalled + "/2).");
         return;
       }
-      triggerEnding();
-      return;
-    }
-
-    if (info.type === "fusebox") {
-      if (state.powerRestored) {
-        showToast("Power is already restored.");
-        return;
-      }
-      const heldFuses = state.inventory.filter(function (id) { return id.indexOf("fuse_") === 0; });
-      if (heldFuses.length === 0) {
-        AUDIO.playDoorLocked();
-        showToast("Breaker panel needs 3 ceramic fuses (" + state.fusesInstalled + "/3 installed).");
-        return;
-      }
-      heldFuses.forEach(function (fid) {
+      held.forEach(function (fid) {
         state.inventory.splice(state.inventory.indexOf(fid), 1);
-        state.fusesInstalled++;
+        state.hospFusesInstalled++;
       });
-      world.updateFuseIndicators(state.fusesInstalled);
-      el.fuseCount.textContent = state.fusesInstalled + " / 3";
-      if (state.fusesInstalled >= 3) {
-        state.powerRestored = true;
-        world.setPowerRestored(true);
+      if (state.hospFusesInstalled >= 2) {
+        state.hospPowerOn = true;
+        world.setHospitalPower(true, 2);
         AUDIO.playPowerUp();
-        showChapter(5);
-        showToast("Power restored! The Secret Laboratory door is unlocked.");
-        showSubtitle("A heavy magnetic bolt clanks open on the north basement wall.", 5.0);
+        showToast("تمت إعادة تشغيل الكهرباء داخل المستشفى!");
+        showSubtitle("أضاءت ممرات المستشفى... حان وقت التوجه شمالاً نحو الغابة السوداء.", 5.0);
         saveGame(true);
       } else {
+        world.setHospitalPower(false, state.hospFusesInstalled);
         AUDIO.playPickup();
-        showToast("Inserted fuse (" + state.fusesInstalled + "/3 installed). Find the remaining fuses.");
+        showToast("تم تركيب فيوز (" + state.hospFusesInstalled + "/2). ابحث عن الفيوز الثاني.");
       }
+      return;
+    }
+
+    if (info.type === "main_console") {
+      el.choiceMeta.textContent = "الأدلة المكتشفة حتى الآن: " + state.evidenceFound.length + " / " + STORY.evidenceIds.length + ". اختر قرارك الأخير:";
+      openOverlayModal(el.modalChoice);
       return;
     }
 
     if (info.type === "document") {
       const id = info.docId;
-      if (state.collectedIds.indexOf(id) === -1) state.collectedIds.push(id);
-      if (info.meshGroup) info.meshGroup.visible = false;
-      obj.userData.collected = true;
+      if (state.collectedIds.indexOf(id) === -1 && info.meshGroup) state.collectedIds.push(id);
+      if (info.meshGroup) { info.meshGroup.visible = false; obj.userData.collected = true; }
       openDocument(id);
       return;
     }
@@ -994,13 +902,15 @@
     if (info.type === "tape") {
       const tape = STORY.tapes[info.tapeId];
       if (!tape) return;
-      AUDIO.playPickup();
+      AUDIO.playTapeClick();
       if (state.collectedIds.indexOf(info.tapeId) === -1) state.collectedIds.push(info.tapeId);
+      if (state.heardTapes.indexOf(info.tapeId) === -1) state.heardTapes.push(info.tapeId);
       if (info.meshGroup) info.meshGroup.visible = false;
       obj.userData.collected = true;
-      showToast("Playing: " + tape.title);
+      showToast("تشغيل: " + tape.title);
       tapeQueue = tape.lines.slice();
       tapeTimer = 0.05;
+      saveGame(true);
       return;
     }
 
@@ -1010,28 +920,182 @@
       if (state.collectedIds.indexOf(key) === -1) state.collectedIds.push(key);
       if (info.meshGroup) info.meshGroup.visible = false;
       obj.userData.collected = true;
-
       if (info.itemId === "battery") {
-        state.battery = Math.min(100, state.battery + 48);
-        showToast("Picked up Battery (+48% charge).");
+        if (state.battery < 65) {
+          state.battery = Math.min(100, state.battery + 48);
+          showToast("تم شحن المصباح (+48%).");
+        } else {
+          state.spareBatteries = (state.spareBatteries || 0) + 1;
+          showToast("أُضيفت بطارية احتياطية إلى الحقيبة.");
+        }
       } else {
         if (state.inventory.indexOf(info.itemId) === -1) state.inventory.push(info.itemId);
         const meta = STORY.items[info.itemId];
-        showToast("Collected: " + (meta ? meta.name : info.itemId));
-        if (info.itemId === "key_director" && !state.events.bedWatcherSeen) {
-          state.events.bedWatcherSeen = true;
-          chairScare = 1.0;
-          AUDIO.playSting(false);
-          AUDIO.playWhisper();
-          watcher.appearAt(-19.5, 0, -4.5, "observing", 3.6);
-          showSubtitle("The rocking chair creaks behind you. Something is standing between the beds.", 4.5);
-        }
+        showToast("تم التقاط: " + (meta ? meta.name : info.itemId));
       }
       saveGame(true);
     }
   }
 
-  // Collision Check (Circle vs AABB with floor elevation filter)
+  // Input Handling
+  const keys = {};
+  let pointerLocked = false;
+  let draggingLook = false;
+  let lastMouseX = 0, lastMouseY = 0;
+
+  function requestLock() {
+    try { if (renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); } catch (e) {}
+  }
+  document.addEventListener("pointerlockchange", function () {
+    pointerLocked = document.pointerLockElement === renderer.domElement;
+  });
+
+  window.addEventListener("mousemove", function (e) {
+    if (gameMode !== "playing") return;
+    const s = Number(settings.sensitivity) || 1.0;
+    if (pointerLocked) {
+      yaw -= e.movementX * 0.0022 * s;
+      pitch = Math.max(-1.18, Math.min(1.18, pitch - e.movementY * 0.0022 * s));
+    } else if (draggingLook) {
+      const dx = e.clientX - lastMouseX, dy = e.clientY - lastMouseY;
+      yaw -= dx * 0.0038 * s;
+      pitch = Math.max(-1.18, Math.min(1.18, pitch - dy * 0.0038 * s));
+      lastMouseX = e.clientX; lastMouseY = e.clientY;
+    }
+  });
+
+  renderer.domElement.addEventListener("mousedown", function (e) {
+    AUDIO.init();
+    if (gameMode === "playing") {
+      if (!pointerLocked) requestLock();
+      draggingLook = true; lastMouseX = e.clientX; lastMouseY = e.clientY;
+    }
+  });
+  window.addEventListener("mouseup", function () { draggingLook = false; });
+
+  window.addEventListener("keydown", function (e) {
+    keys[e.code] = true;
+    AUDIO.init();
+    if (gameMode === "modal") {
+      if (e.code === "Escape" || e.code === "KeyI" || e.code === "Tab" || e.code === "KeyM") {
+        e.preventDefault(); closeAllModals();
+      }
+      return;
+    }
+    if (gameMode === "paused" && e.code === "Escape") { resumeGame(); return; }
+    if (gameMode !== "playing") return;
+    if (e.code === "KeyF") toggleFlashlight();
+    else if (e.code === "KeyE") tryInteract();
+    else if (e.code === "KeyI" || e.code === "Tab") { e.preventDefault(); openInventory(); }
+    else if (e.code === "KeyM") { drawMiniMap(); openOverlayModal(el.modalMap); }
+    else if (e.code === "KeyH") { showToast("تلميح: " + (STORY.hintsByZone[currentZoneId] || "استكشف المكان بحثاً عن الأدلة."), 5.5); }
+    else if (e.code === "Escape" || e.code === "KeyP") pauseGame();
+  });
+  window.addEventListener("keyup", function (e) { keys[e.code] = false; });
+
+  // Touch Controls
+  let touchMoveX = 0, touchMoveY = 0, touchRun = false, touchCrouch = false;
+  let joyTouchId = null, lookTouchId = null, lookTouchX = 0, lookTouchY = 0;
+
+  function enableTouchUI() {
+    if (settings.touchMode !== "off") document.body.classList.add("touch-enabled");
+  }
+  if ("ontouchstart" in window || navigator.maxTouchPoints > 0 || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)) {
+    enableTouchUI();
+  }
+  window.addEventListener("touchstart", enableTouchUI, { passive: true, once: true });
+
+  function updateJoystick(t) {
+    const rect = el.touchJoystick.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2, maxR = rect.width * 0.36;
+    let dx = t.clientX - cx, dy = t.clientY - cy, dist = Math.hypot(dx, dy);
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+    el.touchStick.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px)";
+    touchMoveX = maxR > 0 ? dx / maxR : 0; touchMoveY = maxR > 0 ? -dy / maxR : 0;
+  }
+
+  el.touchJoystick.addEventListener("touchstart", function (e) {
+    e.preventDefault(); AUDIO.init(); enableTouchUI();
+    if (joyTouchId !== null) return;
+    joyTouchId = e.changedTouches[0].identifier; updateJoystick(e.changedTouches[0]);
+  }, { passive: false });
+  el.touchJoystick.addEventListener("touchmove", function (e) {
+    if (joyTouchId === null) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === joyTouchId) { e.preventDefault(); updateJoystick(e.changedTouches[i]); break; }
+    }
+  }, { passive: false });
+  const endJoy = function (e) {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === joyTouchId) {
+        joyTouchId = null; touchMoveX = 0; touchMoveY = 0; el.touchStick.style.transform = "translate(0,0)";
+      }
+    }
+  };
+  el.touchJoystick.addEventListener("touchend", endJoy, { passive: true });
+  el.touchJoystick.addEventListener("touchcancel", endJoy, { passive: true });
+
+  renderer.domElement.addEventListener("touchstart", function (e) {
+    AUDIO.init(); enableTouchUI();
+    if (gameMode !== "playing" || lookTouchId !== null) return;
+    lookTouchId = e.changedTouches[0].identifier;
+    lookTouchX = e.changedTouches[0].clientX; lookTouchY = e.changedTouches[0].clientY;
+  }, { passive: true });
+  renderer.domElement.addEventListener("touchmove", function (e) {
+    if (gameMode !== "playing" || lookTouchId === null) return;
+    const s = Number(settings.sensitivity) || 1.0;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === lookTouchId) {
+        e.preventDefault();
+        yaw -= (t.clientX - lookTouchX) * 0.005 * s;
+        pitch = Math.max(-1.18, Math.min(1.18, pitch - (t.clientY - lookTouchY) * 0.0046 * s));
+        lookTouchX = t.clientX; lookTouchY = t.clientY; break;
+      }
+    }
+  }, { passive: false });
+  const endLook = function (e) {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === lookTouchId) lookTouchId = null;
+    }
+  };
+  renderer.domElement.addEventListener("touchend", endLook, { passive: true });
+  renderer.domElement.addEventListener("touchcancel", endLook, { passive: true });
+
+  const bindTouchBtn = function (node, fn) {
+    node.addEventListener("touchstart", function (e) { e.preventDefault(); AUDIO.init(); fn(); }, { passive: false });
+    node.addEventListener("click", fn);
+  };
+  bindTouchBtn(el.tbtnInteract, function () { if (gameMode === "playing") tryInteract(); });
+  bindTouchBtn(el.tbtnFlash, function () { if (gameMode === "playing") toggleFlashlight(); });
+  bindTouchBtn(el.tbtnRun, function () { touchRun = !touchRun; el.tbtnRun.classList.toggle("active", touchRun); });
+  bindTouchBtn(el.tbtnCrouch, function () {
+    touchCrouch = !touchCrouch;
+    if (touchCrouch) { touchRun = false; el.tbtnRun.classList.remove("active"); }
+    el.tbtnCrouch.classList.toggle("active", touchCrouch);
+  });
+
+  // Gamepad polling
+  let gpPrev = [], gpCrouch = false;
+  function dz(v) { return Math.abs(v || 0) < 0.16 ? 0 : v; }
+  function pollGamepad() {
+    if (!navigator.getGamepads) return { mx: 0, my: 0, lx: 0, ly: 0, run: false, crouch: false };
+    const pads = navigator.getGamepads();
+    let pad = null;
+    for (let i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
+    if (!pad) { gpPrev = []; return { mx: 0, my: 0, lx: 0, ly: 0, run: false, crouch: false }; }
+    const p = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
+    const jp = function (i) { return p(i) && !gpPrev[i]; };
+    if (jp(0)) { if (gameMode === "playing") tryInteract(); else if (gameMode === "modal") closeAllModals(); else if (gameMode === "paused") resumeGame(); }
+    if (jp(1)) { if (gameMode === "modal") closeAllModals(); else if (gameMode === "paused") resumeGame(); else if (gameMode === "playing") gpCrouch = !gpCrouch; }
+    if (jp(2) && gameMode === "playing") toggleFlashlight();
+    if (jp(3) && (gameMode === "playing" || gameMode === "modal")) { if (gameMode === "modal") closeAllModals(); else openInventory(); }
+    if (jp(9)) { if (gameMode === "playing") pauseGame(); else if (gameMode === "paused") resumeGame(); }
+    gpPrev = pad.buttons.map(function (b) { return !!b.pressed; });
+    return { mx: dz(pad.axes[0]), my: -dz(pad.axes[1]), lx: dz(pad.axes[2]), ly: dz(pad.axes[3]), run: p(5) || p(7), crouch: gpCrouch };
+  }
+
+  // Collision
   const PLAYER_RADIUS = 0.42;
   function collides(x, y, z) {
     for (let i = 0; i < world.colliders.length; i++) {
@@ -1040,166 +1104,234 @@
       if (y + 1.5 < c.minY || y + 0.1 > c.maxY) continue;
       const cx = Math.max(c.minX, Math.min(x, c.maxX));
       const cz = Math.max(c.minZ, Math.min(z, c.maxZ));
-      const dx = x - cx;
-      const dz = z - cz;
-      if (dx * dx + dz * dz < PLAYER_RADIUS * PLAYER_RADIUS) return true;
+      const dx = x - cx, dz2 = z - cz;
+      if (dx * dx + dz2 * dz2 < PLAYER_RADIUS * PLAYER_RADIUS) return true;
     }
     return false;
   }
 
   function updateObjective() {
-    if (state.exitUnlocked) {
-      el.objectiveText.textContent = "Escape through the green Emergency Exit on the east wall.";
-    } else if (state.powerRestored) {
-      el.objectiveText.textContent = "Enter the Secret Laboratory and read Subject 04's record.";
-    } else if (state.events.basementEntered) {
-      el.objectiveText.textContent = "Evade THE WATCHER and restore the Breaker Box (" + state.fusesInstalled + "/3 fuses).";
-    } else if (state.safeUnlocked) {
-      el.objectiveText.textContent = "Check the Secret Archive (Dining Room) or unlock Basement B1 (NW Reception).";
-    } else if (state.inventory.indexOf("key_director") !== -1) {
-      el.objectiveText.textContent = "Open Director's Office (North Hall) and crack the safe.";
-    } else if (currentZoneId === "village" || currentZoneId === "entrance") {
-      el.objectiveText.textContent = "Inspect the abandoned car and enter Saint Mary Orphanage.";
+    if (state.inCar) el.objectiveText.textContent = "افحص الهاتف على لوحة السيارة أو اضغط E للخروج.";
+    else if (currentZoneId === "road") el.objectiveText.textContent = "تقدّم شمالاً نحو بوابة قرية وادي الظلال.";
+    else if (currentZoneId === "village") {
+      if (state.inventory.indexOf("key_forest_gate") !== -1) el.objectiveText.textContent = "افتح بوابة الغابة السوداء شمال الساحة.";
+      else if (state.inventory.indexOf("key_hospital") !== -1) el.objectiveText.textContent = "اتجه شرقاً نحو المستشفى المهجور.";
+      else if (state.inventory.indexOf("key_house17") !== -1) el.objectiveText.textContent = "افتح المنزل رقم 17 غرب الساحة.";
+      else el.objectiveText.textContent = "ابحث عند الدكان عن مفتاح المنزل 17 وعند المسجد عن الصورة.";
+    } else if (currentZoneId === "house17") {
+      el.objectiveText.textContent = state.inventory.indexOf("key_hospital") !== -1
+        ? "عُد إلى الساحة واتجه شرقاً إلى المستشفى المهجور."
+        : "افتح درج مكتب الأب، واقرأ مذكراته ورسالة يوسف في الغرفة المغلقة.";
+    } else if (currentZoneId === "hospital") {
+      el.objectiveText.textContent = state.hospPowerOn
+        ? "خذ مفتاح الغابة من غرفة الحجر (0317) وتوجه شمالاً."
+        : "أدخل شيفرة 0317، اجمع الفيوزين (2/2)، وأعد تشغيل الكهرباء.";
+    } else if (currentZoneId === "forest") {
+      el.objectiveText.textContent = "اتبع العلامات المضيئة على الأشجار نحو المختبر السري.";
+    } else if (currentZoneId === "lab") {
+      el.objectiveText.textContent = "اقرأ ملف التجربة وشغّل تسجيل يوسف، ثم اصعد إلى غرفة المراقبة.";
     } else {
-      el.objectiveText.textContent = "Search Bedrooms (key & photo) and Dining Room (04:19 clock & Fuse II).";
+      el.objectiveText.textContent = "افحص شاشة المراقبة (كاميرا 04) ثم تفاعل مع لوحة التحكم الرئيسية.";
     }
   }
 
-  // Main Animation Loop
-  let frameId = 0;
+  // Software WebGL frame pacing
+  function afterDraw(cb) {
+    const gl = renderer.getContext();
+    if (!gl || !gl.fenceSync) { frameId = setTimeout(cb, 80); return; }
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const poll = function () {
+      const st = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+      if (st === gl.UNSIGNALED) frameId = setTimeout(poll, 6);
+      else { gl.deleteSync(sync); frameId = setTimeout(cb, 80); }
+    };
+    frameId = setTimeout(poll, 6);
+  }
+
+  function scheduleNext() {
+    if (isSoftwareGl) afterDraw(tick);
+    else frameId = requestAnimationFrame(tick);
+  }
+
   function tick(now) {
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-    lastTime = now;
+    const ts = typeof now === "number" ? now : performance.now();
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTime) / 1000));
+    lastTime = ts;
     elapsed += dt;
 
+    const isOutdoor = currentZoneId === "road" || currentZoneId === "village" || currentZoneId === "forest";
+
+    // Lightning & thunder cycle outdoors
+    if (gameMode === "playing" || gameMode === "title") {
+      lightningTimer -= dt;
+      if (lightningTimer <= 0 && isOutdoor) {
+        lightningFlash = 1.0;
+        lightningTimer = 14 + Math.random() * 18;
+        AUDIO.playThunder(currentZoneId === "forest" ? 0.9 : 0.7);
+      }
+      lightningFlash = Math.max(0, lightningFlash - dt * 2.8);
+      el.lightningOverlay.style.opacity = isOutdoor ? String((lightningFlash * 0.48).toFixed(2)) : "0";
+    }
+
     if (gameMode === "title") {
-      // Live atmospheric camera drift facing Saint Mary Orphanage porch
-      camera.position.set(Math.sin(elapsed * 0.18) * 2.4, 2.3 + Math.sin(elapsed * 0.35) * 0.12, 34.5 + Math.cos(elapsed * 0.15) * 2.0);
-      camera.lookAt(0, 2.7, 10);
-      world.update(dt, elapsed, 0.1, 0);
+      camera.position.set(Math.sin(elapsed * 0.14) * 2.6, 2.2, 46 + Math.cos(elapsed * 0.12) * 1.8);
+      camera.lookAt(0, 2.8, 22);
+      world.update(dt, elapsed, 0.1, playerPos, true, lightningFlash);
       renderer.render(scene, camera);
-      frameId = requestAnimationFrame(tick);
+      scheduleNext();
       return;
     }
 
     let tension = 0;
     const gp = pollGamepad();
+
     if (gameMode === "playing") {
-      // Arrow-key + Gamepad right-stick camera look
-      if (keys.ArrowLeft) yaw += dt * 1.9;
-      if (keys.ArrowRight) yaw -= dt * 1.9;
-      if (keys.ArrowUp) pitch = Math.min(1.1, pitch + dt * 1.4);
-      if (keys.ArrowDown) pitch = Math.max(-1.1, pitch - dt * 1.4);
-      if (gp.lookX !== 0) yaw -= gp.lookX * dt * 2.2;
-      if (gp.lookY !== 0) pitch = Math.max(-1.15, Math.min(1.15, pitch - gp.lookY * dt * 1.65));
+      const sens = Number(settings.sensitivity) || 1.0;
+      if (keys.ArrowLeft) yaw += dt * 1.9 * sens;
+      if (keys.ArrowRight) yaw -= dt * 1.9 * sens;
+      if (keys.ArrowUp) pitch = Math.min(1.18, pitch + dt * 1.4 * sens);
+      if (keys.ArrowDown) pitch = Math.max(-1.18, pitch - dt * 1.4 * sens);
+      if (gp.lx !== 0) yaw -= gp.lx * dt * 2.1 * sens;
+      if (gp.ly !== 0) pitch = Math.max(-1.18, Math.min(1.18, pitch - gp.ly * dt * 1.6 * sens));
 
-      let moveForward = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touchMoveY + gp.moveY;
-      let moveRight = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touchMoveX + gp.moveX;
-      moveForward = Math.max(-1, Math.min(1, moveForward));
-      moveRight = Math.max(-1, Math.min(1, moveRight));
-
-      const isCrouch = !!keys.KeyC || !!keys.ControlLeft || touchCrouch || gp.crouch;
-      const moving = Math.hypot(moveForward, moveRight) > 0.08;
-      const wantsRun = !isCrouch && (!!keys.ShiftLeft || touchRun || gp.run) && moving && state.stamina > 4;
-
-      const speed = wantsRun ? 5.2 : isCrouch ? 1.85 : 3.15;
-      if (moving) {
-        const len = Math.max(1, Math.hypot(moveForward, moveRight));
-        const f = moveForward / len;
-        const r = moveRight / len;
-        const sinY = Math.sin(yaw);
-        const cosY = Math.cos(yaw);
-        const vx = (-sinY * f + cosY * r) * speed * dt;
-        const vz = (-cosY * f - sinY * r) * speed * dt;
-
-        const nextX = playerPos.x + vx;
-        if (!collides(nextX, playerPos.y, playerPos.z)) playerPos.x = nextX;
-        const nextZ = playerPos.z + vz;
-        if (!collides(playerPos.x, playerPos.y, nextZ)) playerPos.z = nextZ;
-
-        bobTimer += dt * (wantsRun ? 12.5 : isCrouch ? 5.0 : 8.2);
-        stepTimer -= dt;
-        if (stepTimer <= 0) {
-          stepTimer = wantsRun ? 0.31 : isCrouch ? 0.65 : 0.48;
-          AUDIO.playFootstep(currentZoneId === "village" || currentZoneId === "entrance" ? "outdoor" : currentZoneId === "basement" ? "basement" : currentZoneId === "lab" ? "lab" : "indoor", wantsRun);
-        }
-        if (wantsRun) state.stamina = Math.max(0, state.stamina - dt * 24);
+      if (state.inCar) {
+        // Seated inside stalled car: can look around freely, press E to exit!
+        eyeHeight = 1.24;
+        camera.position.set(-0.36, 1.24, 53.95);
+        camera.rotation.y = yaw;
+        camera.rotation.x = pitch;
       } else {
-        state.stamina = Math.min(100, state.stamina + dt * 16);
+        let mf = Math.max(-1, Math.min(1, (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touchMoveY + gp.my));
+        let mr = Math.max(-1, Math.min(1, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touchMoveX + gp.mx));
+        const crouch = !!keys.KeyC || !!keys.ControlLeft || touchCrouch || gp.crouch;
+        const moving = Math.hypot(mf, mr) > 0.08;
+        const running = !crouch && (!!keys.ShiftLeft || touchRun || gp.run) && moving && state.stamina > 4;
+        const speed = running ? 5.2 : crouch ? 1.85 : 3.2;
+
+        if (moving) {
+          const len = Math.max(1, Math.hypot(mf, mr));
+          const f = mf / len, r = mr / len;
+          const sy = Math.sin(yaw), cy = Math.cos(yaw);
+          const vx = (-sy * f + cy * r) * speed * dt;
+          const vz = (-cy * f - sy * r) * speed * dt;
+          if (!collides(playerPos.x + vx, playerPos.y, playerPos.z)) playerPos.x += vx;
+          if (!collides(playerPos.x, playerPos.y, playerPos.z + vz)) playerPos.z += vz;
+
+          bobTimer += dt * (running ? 12 : crouch ? 5 : 8);
+          stepTimer -= dt;
+          if (stepTimer <= 0) {
+            stepTimer = running ? 0.31 : crouch ? 0.66 : 0.48;
+            AUDIO.playFootstep(currentZoneId, running);
+          }
+          if (running) state.stamina = Math.max(0, state.stamina - dt * 22);
+        } else {
+          state.stamina = Math.min(100, state.stamina + dt * 16);
+        }
+
+        const tf = world.getFloorHeight(playerPos.x, playerPos.z);
+        playerPos.y += (tf - playerPos.y) * Math.min(1, dt * 14);
+        const te = crouch ? 1.08 : 1.66;
+        eyeHeight += (te - eyeHeight) * Math.min(1, dt * 10);
+        const bob = moving ? Math.sin(bobTimer) * (running ? 0.06 : 0.032) : Math.sin(elapsed * 1.4) * 0.008;
+        camera.position.set(playerPos.x, playerPos.y + eyeHeight + bob, playerPos.z);
+        camera.rotation.y = yaw;
+        camera.rotation.x = pitch;
       }
 
-      // Smooth floor elevation (including sloped stairwell down to B1!)
-      const targetFloor = world.getFloorHeight(playerPos.x, playerPos.z);
-      playerPos.y += (targetFloor - playerPos.y) * Math.min(1, dt * 14);
-
-      const targetEye = isCrouch ? 1.08 : 1.66;
-      eyeHeight += (targetEye - eyeHeight) * Math.min(1, dt * 10);
-      const bob = moving ? Math.sin(bobTimer) * (wantsRun ? 0.065 : 0.036) : Math.sin(elapsed * 1.4) * 0.008;
-      camera.position.set(playerPos.x, playerPos.y + eyeHeight + bob, playerPos.z);
-      camera.rotation.y = yaw;
-      camera.rotation.x = pitch;
-
-      // Zone transition & fog crossfade
-      const newZone = world.getZoneId(playerPos.x, playerPos.y, playerPos.z);
-      if (newZone !== currentZoneId) {
-        currentZoneId = newZone;
-        const zInfo = STORY.zones.find(function (z) { return z.id === newZone; });
+      // Zone transition & Story Beats
+      const nz = world.getZoneId(playerPos.x, playerPos.y, playerPos.z);
+      if (nz !== currentZoneId) {
+        currentZoneId = nz;
+        const zInfo = STORY.zones.find(function (z) { return z.id === nz; });
         if (zInfo) {
           el.zoneName.textContent = zInfo.name;
-          el.zoneSub.textContent = zInfo.subtitle;
           AUDIO.setAmbience(zInfo.ambience);
           scene.fog.color.setHex(zInfo.fogColor);
           scene.background.setHex(zInfo.fogColor);
           scene.fog.density = zInfo.fogDensity;
         }
-        if (newZone === "reception" && !state.events.orphanageEntered) {
-          state.events.orphanageEntered = true;
+        if (nz === "village" && !state.events.villageEntered) {
+          state.events.villageEntered = true;
+          state.checkpoint = { x: playerPos.x, y: 0, z: playerPos.z, yaw: yaw, inCar: false, label: "ساحة وادي الظلال" };
           showChapter(2);
+          AUDIO.playDistantCall(0.35);
+          showSubtitle("صوت بعيد ينادي من الضباب: «آدم... لا تطفئ المصباح...»", 5.0);
+          watcher.appearAt(0, 0, 11.5, "observing", 3.4);
           saveGame(true);
         }
-        if (newZone === "office" && !state.events.officeEntered) {
-          state.events.officeEntered = true;
+        if (nz === "house17" && !state.events.house17Entered) {
+          state.events.house17Entered = true;
+          state.checkpoint = { x: -12.8, y: 0, z: 18, yaw: Math.PI / 2, inCar: false, label: "المنزل رقم 17" };
           showChapter(3);
           saveGame(true);
         }
-        if (newZone === "dining" && !state.events.dinClatterDone) {
-          state.events.dinClatterDone = true;
-          AUDIO.playSlam();
-          watcher.appearAt(16.2, 0, -4.2, "observing", 2.6);
-          showSubtitle("Metal plates clatter in the dark. The wall clock is frozen at 04:19.", 4.5);
-        }
-        if (newZone === "basement" && !state.events.basementEntered) {
-          state.events.basementEntered = true;
-          state.checkpoint = { x: -7.7, y: -3.8, z: -18.2, yaw: 0, label: "Underground Basement" };
+        if (nz === "hospital" && !state.events.hospitalEntered) {
+          state.events.hospitalEntered = true;
+          state.checkpoint = { x: 12.8, y: 0, z: 18, yaw: -Math.PI / 2, inCar: false, label: "المستشفى المهجور" };
           showChapter(4);
+          AUDIO.playWhisper(-0.4);
           saveGame(true);
-          AUDIO.playWhisper();
-          watcher.startHunting("basement");
-          showSubtitle("Cold air surges from the pipes. You are not alone down here.", 5.0);
         }
-        if (newZone === "lab" && !state.events.labEntered) {
-          state.events.labEntered = true;
-          state.checkpoint = { x: -6.0, y: -3.8, z: -31.8, yaw: 0, label: "Secret Laboratory" };
+        if (nz === "forest" && !state.events.forestEntered) {
+          state.events.forestEntered = true;
+          state.checkpoint = { x: 0, y: 0, z: 5.5, yaw: 0, inCar: false, label: "الغابة السوداء" };
+          showChapter(5);
           saveGame(true);
-          watcher.hide();
-          showSubtitle("Project Hollow — Sector B2. Examine Subject 04 on the exam table.", 5.0);
+        }
+        if (nz === "lab" && !state.events.labEntered) {
+          state.events.labEntered = true;
+          state.checkpoint = { x: 0, y: -4.0, z: -33.2, yaw: 0, inCar: false, label: "المختبر السري" };
+          showChapter(6);
+          AUDIO.triggerSilence(1.8);
+          saveGame(true);
+        }
+        if (nz === "control" && !state.events.controlEntered) {
+          state.events.controlEntered = true;
+          state.checkpoint = { x: 0, y: -4.0, z: -44.0, yaw: 0, inCar: false, label: "غرفة المراقبة والتحكم" };
+          showChapter(7);
+          saveGame(true);
         }
       }
 
-      // Flashlight battery management
+      // Ch 1 distant call on dark road after exiting car
+      if (!state.inCar && currentZoneId === "road" && !state.events.roadVoiceHeard && playerPos.z < 49.5) {
+        state.events.roadVoiceHeard = true;
+        AUDIO.playDistantCall(-0.2);
+        showSubtitle("صوت خافت عبر المطر: «آدم...» — لم ترَ أحداً قرب البوابة.", 4.6);
+      }
+
+      // Ch 5 first clear sighting of "الظل" inside Black Forest!
+      if (currentZoneId === "forest" && !state.events.forestShadowSeen && playerPos.z < -6) {
+        state.events.forestShadowSeen = true;
+        AUDIO.playSting(false, 0.25);
+        watcher.appearAt(2.8, 0, -16.8, "observing", 5.2);
+        showSubtitle("آدم: «من يقف بين الأشجار هناك؟!» — كيان طويل يراقبك بصمت من بعيد.", 5.0);
+      }
+
+      // Ch 8 energy loss trigger after viewing Surveillance log
+      if (currentZoneId === "control" && state.readDocs.indexOf("doc_surveillance_log") !== -1 && state.chapter < 8) {
+        showChapter(8);
+        world.setEmergencyMode(true);
+        AUDIO.playSlam(0);
+        showSubtitle("بدأت طاقة المنشأة بالانهيار! توجّه إلى لوحة التحكم الرئيسية بالشمال.", 5.4);
+        watcher.startHunting([{ x: -8, y: -4, z: -36 }, { x: 8, y: -4, z: -36 }, { x: 0, y: -4, z: -46 }], -4.0);
+      }
+
+      // Flashlight battery
       if (state.flashlightOn) {
-        state.battery = Math.max(0, state.battery - dt * 0.58);
+        state.battery = Math.max(0, state.battery - dt * 0.42);
         if (state.battery <= 0) {
           state.flashlightOn = false;
           AUDIO.playFlashlightClick(false);
-          showToast("Flashlight battery depleted!");
+          showToast("نفدت بطارية المصباح!");
         }
       }
-      const lowFlicker = state.battery < 18 ? (Math.sin(elapsed * 28) > 0.35 ? 0.25 : 1.0) : 1.0;
-      flashlight.intensity = state.flashlightOn ? 2.8 * lowFlicker : 0;
+      const lowFlicker = state.battery < 16 ? (Math.sin(elapsed * 26) > 0.35 ? 0.25 : 1.0) : 1.0;
+      flashlight.intensity = state.flashlightOn ? 3.0 * lowFlicker : 0;
       flashCone.visible = state.flashlightOn && lowFlicker > 0.5;
 
-      // Update Watcher AI & tension
+      // Update The Shadow AI
       const wRes = watcher.update(dt, elapsed, playerPos, camera, state.flashlightOn, false);
       tension = wRes.tension;
       if (wRes.caught) {
@@ -1209,139 +1341,178 @@
         el.modalCaught.classList.remove("hidden");
       }
 
-      // Sanity reacts to darkness & Watcher proximity
-      const sanityDrain = (tension > 0.35 ? tension * 6.5 : 0) + (!state.flashlightOn ? 1.8 : -1.5);
-      state.sanity = Math.max(10, Math.min(100, state.sanity - sanityDrain * dt));
-      el.vignette.style.opacity = String(Math.min(0.88, tension * 0.78 + (100 - state.sanity) / 260));
+      // Sanity & vignette
+      const drain = (tension > 0.35 ? tension * 5.8 : 0) + (!state.flashlightOn ? 1.5 : -1.5);
+      state.sanity = Math.max(12, Math.min(100, state.sanity - drain * dt));
+      el.vignette.style.opacity = String(Math.min(0.88, tension * 0.78 + (100 - state.sanity) / 280));
 
-      // Random distant atmospheric horror events
-      ambientEventTimer -= dt;
-      if (ambientEventTimer <= 0) {
-        ambientEventTimer = 22 + Math.random() * 18;
+      // Ambient distant horror event
+      ambientTimer -= dt;
+      if (ambientTimer <= 0) {
+        ambientTimer = 24 + Math.random() * 20;
         if (Math.random() > 0.45) AUDIO.playWhisper();
-        else AUDIO.playSlam();
+        else AUDIO.playSlam((Math.random() - 0.5) * 1.4);
       }
 
-      // Raycast interaction prompt & touch button visual cues
+      // Interaction prompt
       activeTarget = findInteractable();
       if (activeTarget) {
-        el.promptText.textContent = "[E / A] " + activeTarget.info.label;
+        el.promptText.textContent = "اضغط E للتفاعل — " + activeTarget.info.label;
         el.promptBox.classList.add("show");
         el.crosshair.classList.add("active");
-        if (el.tbtnInteract) el.tbtnInteract.classList.add("highlight");
+        el.tbtnInteract.classList.add("highlight");
+      } else if (state.inCar) {
+        el.promptText.textContent = "انظر للهاتف أو اضغط E للخروج من السيارة";
+        el.promptBox.classList.add("show");
+        el.crosshair.classList.remove("active");
       } else {
         el.promptBox.classList.remove("show");
         el.crosshair.classList.remove("active");
-        if (el.tbtnInteract) el.tbtnInteract.classList.remove("highlight");
+        el.tbtnInteract.classList.remove("highlight");
       }
-      if (el.tbtnFlash) el.tbtnFlash.classList.toggle("is-on", state.flashlightOn);
+      el.tbtnFlash.classList.toggle("is-on", state.flashlightOn);
 
-      // Update HUD bars
+      // Meters & objective
       el.batteryBar.style.width = state.battery + "%";
       el.batteryVal.textContent = Math.round(state.battery) + "%";
       el.staminaBar.style.width = state.stamina + "%";
       el.sanityBar.style.width = state.sanity + "%";
       updateObjective();
 
-      // Tape subtitle queue
+      // Timers
       if (tapeQueue.length > 0) {
         tapeTimer -= dt;
-        if (tapeTimer <= 0) {
-          showSubtitle(tapeQueue.shift(), 4.2);
-          tapeTimer = 4.4;
-        }
+        if (tapeTimer <= 0) { showSubtitle(tapeQueue.shift(), 4.5); tapeTimer = 4.7; }
       }
-      if (toastTimer > 0) {
-        toastTimer -= dt;
-        if (toastTimer <= 0) el.toastBox.classList.remove("show");
-      }
-      if (subtitleTimer > 0) {
-        subtitleTimer -= dt;
-        if (subtitleTimer <= 0) el.subtitleBar.classList.remove("show");
-      }
-      if (chapterCardTimer > 0) {
-        chapterCardTimer -= dt;
-        if (chapterCardTimer <= 0) el.chapterCard.classList.remove("show");
-      }
-      if (chairScare > 0) chairScare = Math.max(0, chairScare - dt * 0.14);
+      if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) el.toastBox.classList.remove("show"); }
+      if (subtitleTimer > 0) { subtitleTimer -= dt; if (subtitleTimer <= 0) el.subtitleBar.classList.remove("show"); }
+      if (chapterCardTimer > 0) { chapterCardTimer -= dt; if (chapterCardTimer <= 0) el.chapterCard.classList.remove("show"); }
     } else if (gameMode === "ending") {
-      // Smoothly gaze toward the observation glass & The Watcher
-      camera.position.set(-6.0, -3.8 + 1.65, -36.5);
-      camera.lookAt(-6.0, -3.8 + 2.2, -41.5);
+      camera.position.set(0, -4.0 + 1.65, -42.5);
+      camera.lookAt(0, -4.0 + 1.8, -50.5);
       watcher.update(dt, elapsed, playerPos, camera, true, true);
       tension = 0.72;
     }
 
     AUDIO.update(dt, tension);
-    world.update(dt, elapsed, tension, chairScare);
+    world.update(dt, elapsed, tension, playerPos, isOutdoor, lightningFlash);
     renderer.render(scene, camera);
-    frameId = requestAnimationFrame(tick);
+    scheduleNext();
   }
+
+  // Populate Chapters Grid & Characters List
+  STORY.chapters.forEach(function (ch) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chapter-card-btn";
+    btn.innerHTML =
+      '<img src="' + ch.thumb + '" alt="' + ch.shortTitle + '" referrerpolicy="no-referrer" />' +
+      '<div><strong>' + ch.title + '</strong><span class="ch-dur">' + ch.duration + '</span><p>' + ch.summary + '</p></div>';
+    btn.addEventListener("click", function () { startAtChapter(ch.num); });
+    el.chaptersList.appendChild(btn);
+  });
+
+  STORY.characters.forEach(function (ch) {
+    const card = document.createElement("div");
+    card.className = "char-card";
+    card.innerHTML = "<strong>" + ch.name + "</strong><small>" + ch.role + "</small><p>" + ch.desc + "</p>";
+    el.charactersList.appendChild(card);
+  });
 
   // Bind UI Buttons
   el.btnNewGame.addEventListener("click", startNewGame);
   el.btnContinue.addEventListener("click", continueGame);
+  el.btnChapters.addEventListener("click", function () { AUDIO.init(); openOverlayModal(el.modalChapters); });
+  el.btnChaptersClose.addEventListener("click", closeAllModals);
+  el.btnSettings.addEventListener("click", function () { AUDIO.init(); openOverlayModal(el.modalSettings); });
+  el.btnPauseSettings.addEventListener("click", function () { openOverlayModal(el.modalSettings); });
+  el.btnSettingsClose.addEventListener("click", function () { saveSettings(); applySettings(); closeAllModals(); showToast("تم حفظ الإعدادات."); });
+  el.btnControls.addEventListener("click", function () { AUDIO.init(); openOverlayModal(el.modalControls); });
+  el.btnControlsClose.addEventListener("click", closeAllModals);
+  el.btnAbout.addEventListener("click", function () { AUDIO.init(); openOverlayModal(el.modalAbout); });
+  el.btnAboutClose.addEventListener("click", closeAllModals);
+  el.btnExit.addEventListener("click", function () {
+    showToast("للمغادرة يمكنك التبديل إلى لعبة أخرى من شريط الألعاب بالأعلى.");
+  });
+  el.btnPhoneClose.addEventListener("click", closeAllModals);
   el.docClose.addEventListener("click", closeAllModals);
   el.invClose.addEventListener("click", closeAllModals);
-  el.safeClose.addEventListener("click", closeAllModals);
-  el.btnResume.addEventListener("click", resumeGame);
-  el.btnSave.addEventListener("click", function () { saveGame(false); });
-  el.btnRestartPause.addEventListener("click", startNewGame);
-  el.btnPlayAgain.addEventListener("click", startNewGame);
-  if (el.btnChapters && el.chaptersList && el.modalChapters) {
-    STORY.chapters.forEach(function (ch) {
-      const row = document.createElement("div");
-      row.className = "chapter-row";
-      row.innerHTML =
-        '<div class="chapter-row-head"><span>CHAPTER ' + ch.num + " — " + ch.title + "</span><span>" + ch.duration + "</span></div>" +
-        "<p>" + ch.summary + "</p>";
-      el.chaptersList.appendChild(row);
-    });
-    el.btnChapters.addEventListener("click", function () {
-      AUDIO.init();
-      el.modalChapters.classList.remove("hidden");
-    });
-    el.btnChaptersClose.addEventListener("click", function () {
-      el.modalChapters.classList.add("hidden");
-    });
-  }
-  el.btnInv.addEventListener("click", function () {
-    if (gameMode === "playing") openInventory();
+  el.btnUseBattery.addEventListener("click", function () {
+    if ((state.spareBatteries || 0) > 0) {
+      state.spareBatteries--;
+      state.battery = Math.min(100, state.battery + 48);
+      AUDIO.playPickup();
+      showToast("تم شحن المصباح (+48%).");
+      openInventory();
+    }
   });
-  el.btnPause.addEventListener("click", function () {
-    if (gameMode === "playing") pauseGame();
+  el.mapZoneText && el.btnMap.addEventListener("click", function () { if (gameMode === "playing") { drawMiniMap(); openOverlayModal(el.modalMap); } });
+  el.btnMapClose.addEventListener("click", closeAllModals);
+  el.btnHint.addEventListener("click", function () {
+    if (gameMode === "playing") showToast("تلميح: " + (STORY.hintsByZone[currentZoneId] || "استكشف المنطقة."), 5.5);
   });
+  el.btnInv.addEventListener("click", function () { if (gameMode === "playing") openInventory(); });
+  el.btnPause.addEventListener("click", function () { if (gameMode === "playing") pauseGame(); });
   el.btnMute.addEventListener("click", function () {
     AUDIO.init();
     const next = !AUDIO.isMuted();
     AUDIO.setMuted(next);
-    el.btnMute.textContent = next ? "Audio: Off" : "Audio: On";
+    el.btnMute.textContent = next ? "الصوت: صامت" : "الصوت: مفعل";
   });
+  el.btnResume.addEventListener("click", resumeGame);
+  el.btnSave.addEventListener("click", function () { saveGame(false); });
+  el.btnReturnTitle.addEventListener("click", returnToTitle);
+  el.safeClose.addEventListener("click", closeAllModals);
+  el.btnChoiceShutdown.addEventListener("click", function () { triggerEnding("shutdown"); });
+  el.btnChoiceListen.addEventListener("click", function () { triggerEnding("listen"); });
+  el.btnChoiceEscape.addEventListener("click", function () { triggerEnding("escape"); });
+  el.btnPlayAgain.addEventListener("click", startNewGame);
+  el.btnEndingMenu.addEventListener("click", returnToTitle);
   el.btnRetryCheckpoint.addEventListener("click", function () {
-    const cp = state.checkpoint || { x: 0, y: 0, z: 40, yaw: 0 };
+    const cp = state.checkpoint || { x: 0, y: 0, z: 54, yaw: 0, inCar: true };
     playerPos.set(cp.x, cp.y, cp.z);
-    yaw = cp.yaw || 0;
-    pitch = 0;
-    state.battery = Math.max(state.battery, 55);
-    state.sanity = 80;
-    state.stamina = 100;
-    if (state.events.basementEntered && !state.events.labEntered) {
-      watcher.startHunting("basement");
-    } else {
-      watcher.hide();
-    }
+    yaw = cp.yaw || 0; pitch = 0; state.inCar = !!cp.inCar;
+    state.battery = Math.max(state.battery, 60);
+    state.sanity = 85; state.stamina = 100;
+    if (currentZoneId === "lab" || currentZoneId === "control") {
+      watcher.startHunting([{ x: -8, y: -4, z: -36 }, { x: 8, y: -4, z: -36 }], -4.0);
+    } else watcher.hide();
     enterPlayingMode();
-    showToast("Returned to checkpoint: " + (cp.label || "Blackwood"));
+    showToast("عدت إلى نقطة الحفظ: " + (cp.label || "وادي الظلال"));
   });
 
-  // Enable Continue button if save exists
-  el.btnContinue.disabled = !loadSavedState();
+  // Wire Settings Controls
+  ["set-quality", "set-shadows", "set-uiscale", "set-touch"].forEach(function (id) {
+    const keyMap = { "set-quality": "quality", "set-shadows": "shadows", "set-uiscale": "uiScale", "set-touch": "touchMode" };
+    const wrap = document.getElementById(id);
+    if (!wrap) return;
+    wrap.querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        settings[keyMap[id]] = b.getAttribute("data-val");
+        saveSettings(); applySettings();
+      });
+    });
+  });
+  el.setSens.addEventListener("input", function () { settings.sensitivity = Number(el.setSens.value); el.valSens.textContent = settings.sensitivity.toFixed(1); });
+  el.setMaster.addEventListener("input", function () { settings.master = Number(el.setMaster.value); el.valMaster.textContent = settings.master + "%"; AUDIO.setVolumes({ master: settings.master / 100 }); });
+  el.setMusic.addEventListener("input", function () { settings.music = Number(el.setMusic.value); el.valMusic.textContent = settings.music + "%"; AUDIO.setVolumes({ music: settings.music / 100 }); });
+  el.setSfx.addEventListener("input", function () { settings.sfx = Number(el.setSfx.value); el.valSfx.textContent = settings.sfx + "%"; AUDIO.setVolumes({ sfx: settings.sfx / 100 }); });
 
-  // Start rendering loop
-  frameId = requestAnimationFrame(tick);
+  // Resize & Context Loss Safety
+  window.addEventListener("resize", function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  renderer.domElement.addEventListener("webglcontextlost", function (e) { e.preventDefault(); });
+
+  applySettings();
+  el.btnContinue.disabled = !loadSavedState();
+  scheduleNext();
 
   window.addEventListener("beforeunload", function () {
     cancelAnimationFrame(frameId);
+    clearTimeout(frameId);
     renderer.dispose();
   });
 })();

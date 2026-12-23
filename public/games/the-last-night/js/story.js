@@ -1,374 +1,469 @@
 /**
- * THE LAST NIGHT — 30-Minute Psychological Survival Horror
- * 5 Chapters · Evidence Tracking · 2 Distinct Endings · 1998 Project Hollow Story
+ * THE LAST NIGHT — الليلة الأخيرة
+ * قصة رعب وبقاء نفسية طويلة (45 – 60 دقيقة)
+ * قرية وادي الظلال · 8 فصول متصلة · 8 أدلة · 3 نهايات مختلفة
  */
 window.TLN_STORY = {
+  gameTitle: "THE LAST NIGHT",
+  gameSubtitle: "الليلة الأخيرة",
+  villageName: "وادي الظلال",
+  safeCode: "0317",
+  frozenTime: "03:17",
+
   chapters: [
     {
       num: 1,
-      id: "arrival",
-      title: "THE ARRIVAL",
-      duration: "5 MIN",
-      summary: "Arrive in Blackwood Village, inspect the abandoned car, and follow the anonymous letter to Saint Mary Orphanage."
+      id: "dark_road",
+      title: "الفصل الأول: الطريق المظلم",
+      shortTitle: "الطريق المظلم",
+      duration: "6 دقائق",
+      thumb: "/assets/aistudio/image_075faa3e.webp",
+      summary: "تستيقظ داخل سيارتك المتوقفة في طريق جبلي ممطر. اقرأ رسالة يوسف على الهاتف، شغّل المصباح، واخرج نحو بوابة قرية وادي الظلال.",
+      spawn: { x: 0, y: 0, z: 54, yaw: 0, inCar: true, zone: "road" }
     },
     {
       num: 2,
-      id: "orphanage",
-      title: "THE ORPHANAGE",
-      duration: "7 MIN",
-      summary: "Explore Reception, Children's Bedrooms, and the Dining Room for old photos, keys, and the 04:19 incident clue."
+      id: "abandoned_village",
+      title: "الفصل الثاني: القرية المهجورة",
+      shortTitle: "القرية المهجورة",
+      duration: "8 دقائق",
+      thumb: "/assets/aistudio/image_075faa3e.webp",
+      summary: "استكشف قرية وادي الظلال القديمة: المنازل، الدكان المغلق، المدرسة، المسجد والساحة. اعثر على الصورة العائلية واكتشف أن كل الساعات متوقفة عند 03:17.",
+      spawn: { x: 0, y: 0, z: 42, yaw: 0, inCar: false, zone: "village" }
     },
     {
       num: 3,
-      id: "investigation",
-      title: "THE INVESTIGATION",
-      duration: "6 MIN",
-      summary: "Unlock the Director's Office, crack the wall safe, uncover the secret archive key, and hear how Project Hollow began."
+      id: "house_17",
+      title: "الفصل الثالث: المنزل رقم 17",
+      shortTitle: "المنزل رقم 17",
+      duration: "8 دقائق",
+      thumb: "/assets/aistudio/image_57f5cf00.webp",
+      summary: "ادخل منزل عائلتك القديم. اعثر على مذكرات الأب، خريطة القرية، رسالة يوسف، ومفتاح الغرفة المغلقة، واكتشف علاقة والدك بمحطة الأبحاث.",
+      spawn: { x: -11, y: 0, z: 18, yaw: Math.PI / 2, inCar: false, zone: "house17" }
     },
     {
       num: 4,
-      id: "basement",
-      title: "THE BASEMENT",
-      duration: "7 MIN",
-      summary: "Descend to Level B1, evade THE WATCHER, recover hidden laboratory evidence, and collect all three breaker fuses."
+      id: "hospital",
+      title: "الفصل الرابع: المستشفى المهجور",
+      shortTitle: "المستشفى المهجور",
+      duration: "9 دقائق",
+      thumb: "/assets/aistudio/image_cf4172f3.webp",
+      summary: "تفقد غرف المرضى والممرات الرطبة، استرجع ملفات الدكتور سامر، فك شيفرة الباب (0317)، وأعد تشغيل الكهرباء داخل المستشفى.",
+      spawn: { x: 11, y: 0, z: 18, yaw: -Math.PI / 2, inCar: false, zone: "hospital" }
     },
     {
       num: 5,
-      id: "lastnight",
-      title: "THE LAST NIGHT",
-      duration: "5 MIN",
-      summary: "Restore electricity, uncover the final truth behind Subject 04 and your family, and escape through the emergency exit."
+      id: "black_forest",
+      title: "الفصل الخامس: الغابة السوداء",
+      shortTitle: "الغابة السوداء",
+      duration: "7 دقائق",
+      thumb: "/assets/aistudio/image_a05cca7f.webp",
+      summary: "اتبع العلامات المحفورة على الأشجار وسط الضباب الكثيف والمطر. هنا يظهر «الظل» لأول مرة يراقبك من بعيد بين الجذوع.",
+      spawn: { x: 0, y: 0, z: -2, yaw: 0, inCar: false, zone: "forest" }
+    },
+    {
+      num: 6,
+      id: "secret_lab",
+      title: "الفصل السادس: المختبر السري",
+      shortTitle: "المختبر السري",
+      duration: "8 دقائق",
+      thumb: "/assets/aistudio/image_cf4172f3.webp",
+      summary: "اهبط إلى المنشأة السرية تحت الأرض. اكتشف تجارب الظاهرة الصوتية واستمع لتسجيل يوسف المروّع عن الشيء الذي يقلد أصوات البشر.",
+      spawn: { x: 0, y: -4.0, z: -31, yaw: 0, inCar: false, zone: "lab" }
+    },
+    {
+      num: 7,
+      id: "the_truth",
+      title: "الفصل السابع: الحقيقة",
+      shortTitle: "الحقيقة",
+      duration: "7 دقائق",
+      thumb: "/assets/aistudio/image_57f5cf00.webp",
+      summary: "ادخل غرفة المراقبة. شاهد التسجيلات القديمة للقرية، وصورة نفسك واقفاً أمام المنزل رقم 17 قبل سنوات من قدومك الفعلي.",
+      spawn: { x: -8.5, y: -4.0, z: -43, yaw: 0, inCar: false, zone: "control" }
+    },
+    {
+      num: 8,
+      id: "last_night",
+      title: "الفصل الثامن: الليلة الأخيرة",
+      shortTitle: "الليلة الأخيرة",
+      duration: "7 دقائق",
+      thumb: "/assets/aistudio/image_075faa3e.webp",
+      summary: "تبدأ المنشأة في فقدان الطاقة. اجمع الأدلة الأخيرة وصل إلى لوحة التحكم الرئيسية لتقرر مصير النظام القديم ونهاية الليلة الأخيرة.",
+      spawn: { x: 0, y: -4.0, z: -46, yaw: 0, inCar: false, zone: "control" }
     }
+  ],
+
+  characters: [
+    { name: "آدم", role: "الشخصية الرئيسية (24 سنة)", desc: "عاد إلى وادي الظلال بعد تلقيه رسالة غامضة من أخيه المفقود يوسف." },
+    { name: "يوسف", role: "الأخ المفقود", desc: "اختفى قبل سنوات بحثاً عن والده. ترك وراءه رسائل وتسجيلات صوتية محذّرة." },
+    { name: "الأب (طارق)", role: "باحث في المحطة السفلية", desc: "حاول فهم الأصوات القادمة من الأنفاق تحت القرية قبل انقطاع الكهرباء." },
+    { name: "الدكتور سامر", role: "مسؤول المنشأة والمستشفى", desc: "وثّق أعراض السكان وتسجيلات الحجر الطبي قبل إغلاق القرية." },
+    { name: "الظل", role: "الكيان المجهول", desc: "هيئة بشرية طويلة ونحيلة تظهر في الضباب وتبتعد عن الضوء المباشر." }
   ],
 
   zones: [
     {
+      id: "road",
+      name: "الطريق الجبلي المظلم",
+      subtitle: "مدخل وادي الظلال · ليلة ممطرة",
+      fogDensity: 0.036,
+      fogColor: 0x070b10,
+      ambience: "outdoor"
+    },
+    {
       id: "village",
-      name: "Blackwood Village",
-      subtitle: "Chapter 1 · Outskirts — 2026",
-      fogDensity: 0.044,
-      fogColor: 0x090d11,
+      name: "ساحة قرية وادي الظلال",
+      subtitle: "المنازل · الدكان · المدرسة · المسجد",
+      fogDensity: 0.034,
+      fogColor: 0x080c12,
       ambience: "outdoor"
     },
     {
-      id: "entrance",
-      name: "Orphanage Entrance",
-      subtitle: "Saint Mary — Est. 1954",
-      fogDensity: 0.042,
-      fogColor: 0x090c10,
-      ambience: "outdoor"
-    },
-    {
-      id: "reception",
-      name: "Reception Area",
-      subtitle: "Main Lobby Hub",
-      fogDensity: 0.046,
-      fogColor: 0x07080a,
+      id: "house17",
+      name: "المنزل رقم 17",
+      subtitle: "منزل العائلة القديم",
+      fogDensity: 0.045,
+      fogColor: 0x090706,
       ambience: "indoor"
     },
     {
-      id: "bedrooms",
-      name: "Children's Bedrooms",
-      subtitle: "West Wing",
-      fogDensity: 0.052,
-      fogColor: 0x06070a,
-      ambience: "indoor"
-    },
-    {
-      id: "dining",
-      name: "Dining Room",
-      subtitle: "East Wing",
+      id: "hospital",
+      name: "المستشفى المهجور",
+      subtitle: "جناح المرضى والملاحظة الطبية",
       fogDensity: 0.048,
-      fogColor: 0x070709,
-      ambience: "indoor"
+      fogColor: 0x050d0e,
+      ambience: "hospital"
     },
     {
-      id: "archive",
-      name: "Secret Archive",
-      subtitle: "Hidden Records Room",
-      fogDensity: 0.054,
-      fogColor: 0x080709,
-      ambience: "indoor"
-    },
-    {
-      id: "office",
-      name: "Director's Office",
-      subtitle: "North Administration",
-      fogDensity: 0.05,
-      fogColor: 0x060608,
-      ambience: "indoor"
-    },
-    {
-      id: "basement",
-      name: "Underground Basement",
-      subtitle: "Service Level B1",
-      fogDensity: 0.058,
-      fogColor: 0x050708,
-      ambience: "basement"
+      id: "forest",
+      name: "الغابة السوداء",
+      subtitle: "المسار المؤدي إلى محطة الأبحاث",
+      fogDensity: 0.044,
+      fogColor: 0x050a0c,
+      ambience: "forest"
     },
     {
       id: "lab",
-      name: "Secret Laboratory",
-      subtitle: "Project Hollow — Sector B2",
-      fogDensity: 0.042,
-      fogColor: 0x050b0c,
+      name: "المختبر السري",
+      subtitle: "المنشأة السفلية · قطاع الأبحاث الصوتية",
+      fogDensity: 0.038,
+      fogColor: 0x04090b,
       ambience: "lab"
+    },
+    {
+      id: "control",
+      name: "غرفة المراقبة والتحكم",
+      subtitle: "القلب المركزي للنظام القديم",
+      fogDensity: 0.042,
+      fogColor: 0x070609,
+      ambience: "control"
     }
   ],
 
+  phoneMessage: {
+    sender: "يوسف",
+    time: "03:17",
+    signal: "لا توجد إشارة",
+    body: "إذا وصلت إليك هذه الرسالة، فلا تأتِ إلى المنزل بعد منتصف الليل... مهما سمعت صوتي."
+  },
+
   items: {
-    key_director: {
-      id: "key_director",
-      name: "Brass Director's Key",
+    key_house17: {
+      id: "key_house17",
+      name: "مفتاح المنزل رقم 17",
       type: "key",
-      desc: "Tarnished brass key tagged 'ADMIN — NORTH'. Unlocks the Director's Office."
+      desc: "مفتاح نحاسي قديم عُثر عليه عند بوابة الدكان المغلق. يفتح باب المنزل رقم 17."
     },
-    key_archive: {
-      id: "key_archive",
-      name: "Archive Brass Key",
+    key_family_room: {
+      id: "key_family_room",
+      name: "مفتاح الغرفة المغلقة",
       type: "key",
-      desc: "Small engraved key hidden behind the Director's desk. Unlocks the Secret Archive off the Dining Room."
+      desc: "مفتاح صغير صدئ كان مخبأً داخل درج مكتب الأب. يفتح الغرفة الخلفية في المنزل رقم 17."
     },
-    key_basement: {
-      id: "key_basement",
-      name: "Iron Basement Key",
+    key_hospital: {
+      id: "key_hospital",
+      name: "مفتاح المستشفى",
       type: "key",
-      desc: "Heavy rusted key sealed inside the safe. Opens the NW stairwell to Level B1."
+      desc: "بطاقة معدنية ثقيلة عليها رمز الطوارئ. تفتح الباب الرئيسي للمستشفى المهجور."
     },
-    fuse_1: {
-      id: "fuse_1",
-      name: "Breaker Fuse I",
-      type: "fuse",
-      desc: "High-voltage ceramic fuse (20A) from the Reception Desk."
+    key_forest_gate: {
+      id: "key_forest_gate",
+      name: "مفتاح بوابة الغابة",
+      type: "key",
+      desc: "مفتاح حديدي يحمله الدكتور سامر يفتح السياج الخلفي المؤدي إلى الغابة السوداء."
     },
-    fuse_2: {
-      id: "fuse_2",
-      name: "Breaker Fuse II",
-      type: "fuse",
-      desc: "High-voltage ceramic fuse (20A) from the Dining Room counter."
+    key_lab_card: {
+      id: "key_lab_card",
+      name: "بطاقة المختبر السري",
+      type: "key",
+      desc: "بطاقة ممغنطة قديمة للولوج إلى المصعد والدرج النازل للمنشأة السفلية."
     },
-    fuse_3: {
-      id: "fuse_3",
-      name: "Breaker Fuse III",
+    fuse_h1: {
+      id: "fuse_h1",
+      name: "فيوز كهربائي 1",
       type: "fuse",
-      desc: "High-voltage ceramic fuse (20A) from the Basement storage corner."
+      desc: "مصهر خزفي (20A) من غرفة الملفات في المستشفى."
+    },
+    fuse_h2: {
+      id: "fuse_h2",
+      name: "فيوز كهربائي 2",
+      type: "fuse",
+      desc: "مصهر خزفي (20A) من غرفة الحجر الطبي."
     },
     battery: {
       id: "battery",
-      name: "Alkaline Battery",
+      name: "بطارية مصباح",
       type: "battery",
-      desc: "Restores flashlight charge immediately."
+      desc: "تشحن المصباح اليدوي بنسبة +48%."
+    },
+    village_map: {
+      id: "village_map",
+      name: "خريطة وادي الظلال",
+      type: "map",
+      desc: "خريطة مرسومة بخط يد الأب توضح المنزل 17، المستشفى، مسار الغابة، والمنشأة السفلية."
     }
   },
 
   evidenceIds: [
-    "doc_lure_letter",
-    "doc_photo_1998",
-    "doc_project_memo",
-    "doc_director_confession",
-    "doc_secret_archive",
-    "doc_subject04"
+    "doc_youssef_sms",
+    "doc_family_photo",
+    "doc_father_diary",
+    "doc_youssef_letter",
+    "doc_samer_report",
+    "doc_lab_experiment",
+    "doc_surveillance_log",
+    "doc_final_truth"
   ],
 
   documents: {
-    doc_lure_letter: {
-      id: "doc_lure_letter",
-      title: "Anonymous Letter — The Lure",
-      meta: "Evidence 1 · Abandoned Car Hood (Blackwood)",
+    doc_youssef_sms: {
+      id: "doc_youssef_sms",
+      title: "رسالة يوسف الأخيرة",
+      meta: "دليل 1 · هاتف آدم",
       evidence: true,
-      cinematic: "The letter wasn't a warning. Someone wanted you to come back.",
+      cinematic: "المحرّك توقف فجأة... ولا توجد أي إشارة. أمامي طريق واحد فقط نحو القرية.",
       body: [
-        "ADAM CARTER —",
-        "Your parents lied to you for twenty-eight years. The children who vanished from Saint Mary Orphanage in 1998 did not die in a fire.",
-        "Your true family name is buried beneath the floorboards of Blackwood. Come alone after dark. The gate is already unlocked.",
-        "Postscript typed at the bottom: 'WE LEFT THE PORCH LAMP ON FOR YOU. DO NOT TURN BACK.'"
+        "الرسالة وصلت من رقم يوسف القديم الساعة 03:17 صباحاً رغم أن الرقم مفصول منذ أربع سنوات:",
+        "\"إذا وصلت إليك هذه الرسالة، فلا تأتِ إلى المنزل بعد منتصف الليل... مهما سمعت صوتي.\"",
+        "كل ما حولي صامت عدا صوت المطر، وشعور غريب بأن هناك من يراقبني من عند بوابة القرية."
       ]
     },
-    doc_letter: {
-      id: "doc_letter",
-      title: "Adam's Note — October 2026",
-      meta: "Personal Journal · Village Gate",
+    doc_village_notice: {
+      id: "doc_village_notice",
+      title: "إعلان إغلاق القرية",
+      meta: "وثيقة · ساحة وادي الظلال",
       body: [
-        "If anyone finds this, I drove north to Blackwood after receiving that unsigned envelope.",
-        "The engine stalled just past the wooden sign. Now the headlights won't turn off and the road behind me feels wrong.",
-        "Whatever happened in 1998, the answers are inside Saint Mary Orphanage ahead."
+        "قرار إداري طارئ — منذ 18 سنة:",
+        "بسبب الانقطاع الشامل للتيار الكهربائي والحوادث الصوتية غير المفسّرة، تم إخلاء قرية وادي الظلال وإغلاق الطريق الجبلي.",
+        "تحذير: جميع الساعات الميكانيكية والإلكترونية داخل القرية توقفت عند اللحظة 03:17."
       ]
     },
-    doc_ledger: {
-      id: "doc_ledger",
-      title: "Saint Mary Visitor Ledger",
-      meta: "Reception Desk · Final Entries (1998)",
+    doc_school_note: {
+      id: "doc_school_note",
+      title: "صفحة من دفتر المدرسة",
+      meta: "وثيقة · المدرسة المهجورة",
       body: [
-        "April 17, 1998 — Dr. Miriam Carter, Chief Researcher (B1 Access)",
-        "April 18, 1998 — Thomas Carter, Acoustic Telemetry (B1 Access)",
-        "April 19, 1998 — EMERGENCY EVACUATION. ALL DOORS SEALED.",
-        "Marginal note scratched in red ink: 'Three 20A fuses are needed to restore Level B1 and open the Emergency Exit below.'"
+        "قال لنا المعلم إن الصوت الذي نسمعه ليلاً ليس ريحاً. كان أحد الأطفال يبكي ويقول إنه سمع أمه تناديه من داخل الغابة رغم أنها نائمة بجانبه.",
+        "في اليوم التالي، أغلقت المدرسة وأخليت الساحة."
       ]
     },
-    doc_photo_1998: {
-      id: "doc_photo_1998",
-      title: "Scorched 1998 Photograph",
-      meta: "Evidence 2 · Children's Bedrooms",
+    doc_family_photo: {
+      id: "doc_family_photo",
+      title: "صورة عائلية قديمة",
+      meta: "دليل 2 · ساحة القرية / قرب المسجد",
       evidence: true,
-      cinematic: "On the back of the photo, two tiny handprints are pressed in black soot.",
+      cinematic: "هذا يوسف... واقف أمام المنزل رقم 17! من كتب التاريخ على ظهر الصورة؟",
       body: [
-        "A yellowed photograph of the nursery wing taken one week before the 1998 disappearance.",
-        "Standing in the doorway behind the iron beds is a tall figure blurred like static.",
-        "Handwritten note on the back: 'Miriam and Thomas took Subject 04 before midnight. They erased his twin from every file. Remember 04:19.'"
+        "صورة باهتة تُظهر أخي يوسف واقفاً أمام باب المنزل رقم 17 في يوم ممطر.",
+        "على ظهر الصورة كُتبت عبارة بخط متعجّل: \"ابحث تحت الساعة المتوقفة عند 03:17. المفتاح عند الدكان المغلق.\"",
+        "في طرف الصورة الأيمن، يظهر ظل طويل غير واضح الملامح يقف عند الزقاق."
       ]
     },
-    doc_child_diary: {
-      id: "doc_child_diary",
-      title: "Torn Diary Page",
-      meta: "Children's Bedrooms · Unsigned",
-      body: [
-        "The tall man doesn't sleep when the lights go out. He stands between the beds where the wallpaper peels.",
-        "When the baby cries, he touches the cold glass downstairs and whispers a single time: four nineteen.",
-        "Nurse Ellen hid the Director's brass key by the crib so he wouldn't lock us in."
-      ]
-    },
-    doc_clock_note: {
-      id: "doc_clock_note",
-      title: "Incident Log Fragment",
-      meta: "Dining Room · April 1998",
-      body: [
-        "At exactly 04:19 AM, every clock inside Saint Mary froze. The plates shattered, the power surged, and the reception bell rang on its own.",
-        "Director Hale changed the office safe combination that same morning to the four digits on the Dining Room clock: 0419.",
-        "A locked Archive room sits behind the Dining Room's north wall."
-      ]
-    },
-    doc_project_memo: {
-      id: "doc_project_memo",
-      title: "Project Hollow — Memo #14",
-      meta: "Evidence 3 · Director's Office",
+    doc_father_diary: {
+      id: "doc_father_diary",
+      title: "مذكرات الأب (طارق)",
+      meta: "دليل 3 · المنزل رقم 17",
       evidence: true,
-      cinematic: "The anonymous letter used the exact same typewriter ribbon as this memo.",
+      cinematic: "أبي لم يكن مهندس كهرباء عادياً... كان يعمل في محطة أبحاث تحت وادي الظلال.",
       body: [
-        "MEMORANDUM — TO: Director Hale",
-        "FROM: Dr. Miriam Carter & Thomas Carter",
-        "The Director's acoustic experiment crossed the threshold at 04:19. Subject 00 (Julian) dissolved into a persistent shadow anomaly — THE WATCHER.",
-        "Subject 04 (Adam) survived unharmed. We are taking him south under our name. If anyone ever mails a letter to lure him back, seal the exit below."
+        "اليوم السادس عشر: كلما اقتربنا من الأنفاق السفلية، ازدادت وضوح الترددات. الأمر ليس صدى طبيعياً.",
+        "النظام الذي بنيناه يلتقط ذكريات الأصوات البشرية ويعيد تركيبها. المشكلة أننا حين نطفئ المولدات، لا يتوقف الصوت.",
+        "إن عدت يوماً يا يوسف أو يا آدم، لا تفتحا الباب إن سمعتما صوتي بعد منتصف الليل."
       ]
     },
-    doc_director_confession: {
-      id: "doc_director_confession",
-      title: "Director Hale's Last Letter",
-      meta: "Evidence 4 · Wall Safe (0419)",
+    doc_youssef_letter: {
+      id: "doc_youssef_letter",
+      title: "رسالة من يوسف",
+      meta: "دليل 4 · الغرفة المغلقة (المنزل 17)",
       evidence: true,
-      cinematic: "Director Hale wrote your name on the envelope long before you turned 22.",
+      cinematic: "يوسف دخل المستشفى المهجور قبل اختفائه... ربما ما زال هناك أثر له.",
       body: [
-        "I am the one who kept your address locked inside this safe. Twenty-eight years from now, if I am gone, my dead-man's mail will still reach you.",
-        "Miriam and Thomas thought they saved you from Project Hollow. They didn't know that without Subject 04 returning to the chamber, the anomaly beneath Saint Mary can never be silenced.",
-        "Take this Iron Basement Key. Forgive me, Adam — I lured you here to finish what I started."
+        "آدم، إذا وجدت هذه الورقة فأنا متجه إلى المستشفى المهجور.",
+        "أخبرني السكان القدامى أن الدكتور سامر أخفى ملفات التجربة داخل غرفة الحجر. شيفرة الباب هي نفس توقيت الساعات المتوقفة في القرية: 0317.",
+        "أخذت خريطة المحطة معي، وتركت نسخة لك بجانب السرير."
       ]
     },
-    doc_secret_archive: {
-      id: "doc_secret_archive",
-      title: "Hidden Archive — Staff Roster",
-      meta: "Evidence 5 · Secret Archive Room",
+    doc_map_note: {
+      id: "doc_map_note",
+      title: "خريطة وادي الظلال",
+      meta: "وثيقة · المنزل رقم 17",
+      body: [
+        "مخطط مرسوم بقلم رصاص يوضح أربعة معالم رئيسية:",
+        "1. ساحة القرية: الدكان، المدرسة، والمسجد.",
+        "2. المنزل رقم 17: غرب الساحة.",
+        "3. المستشفى المهجور: شرق الساحة — يحتاج لإعادة تشغيل الكهرباء.",
+        "4. الغابة السوداء: خلف المستشفى — اتبع العلامات المحفورة على الأشجار للوصول إلى المختبر السري."
+      ]
+    },
+    doc_samer_report: {
+      id: "doc_samer_report",
+      title: "تقرير الدكتور سامر",
+      meta: "دليل 5 · المستشفى المهجور",
       evidence: true,
-      cinematic: "You finally understand why the orphanage was never demolished.",
+      cinematic: "الاختفاء لم يكن حادثاً... المستشفى كان يُستخدم لإسكات من سمعوا الصوت.",
       body: [
-        "BLACKWOOD COUNTY SEALED RECORD — FILE #1998-B",
-        "14 children were evacuated alive on April 19, 1998. Only TWO records were legally scrubbed from the state registry:",
-        "  • Subject 00 — JULIAN (Status: Missing / Containment B2)",
-        "  • Subject 04 — ADAM (Adopted illegally by Dr. M. & T. Carter)",
-        "The villagers didn't vanish by accident — the county paid them to leave Blackwood empty so no one would ever hear the basement humming."
+        "الحالة 09 — قرية وادي الظلال:",
+        "المرضى الذين اقتربوا من المحطة السفلية بدأوا يسمعون أصوات أقاربهم تناديهم من الظلام. كل حالة تخرج ليلاً دون ضوء تختفي خلال دقائق.",
+        "الكيان الذي أطلقنا عليه «الظل» لا يتحمل الضوء المركّز، ويختفي فور تسليط المصباح عليه أو الوصول لمناطق الإضاءة المستقرة.",
+        "أغلقت بوابة الغابة واحتفظت بالمفتاح في مكتبي داخل المستشفى."
       ]
     },
-    doc_maintenance: {
-      id: "doc_maintenance",
-      title: "Basement Breaker Notice",
-      meta: "Service Level B1 · Safety Plate",
-      body: [
-        "WARNING: Lab Security Door #08 and the North Emergency Exit require full 3-phase power (60A).",
-        "Insert all three ceramic 20A fuses into the east wall panel:",
-        "  • Fuse I — Reception Desk area",
-        "  • Fuse II — East Dining Wing",
-        "  • Fuse III — Basement Storage Corner"
-      ]
-    },
-    doc_subject04: {
-      id: "doc_subject04",
-      title: "SUBJECT 04 — FINAL RECORD",
-      meta: "Evidence 6 · Secret Laboratory",
+    doc_lab_experiment: {
+      id: "doc_lab_experiment",
+      title: "ملف التجربة الصوتية #07",
+      meta: "دليل 6 · المختبر السري",
       evidence: true,
-      cinematic: "The emergency exit bolts retract. It is time to leave Saint Mary — forever.",
-      unlocksExit: true,
+      cinematic: "هذا ما حذّرنا منه أبي... التجربة خرجت عن السيطرة ليلة الانقطاع.",
       body: [
-        "DESIGNATION: Subject 04 — 'ADAM CARTER'",
-        "TWIN DESIGNATION: Subject 00 — 'JULIAN' (The Watcher)",
-        "FINAL LOG: During the 04:19 surge, Julian stepped inside the containment field to shield his younger brother Adam.",
-        "Director Hale sent the anonymous letter years later to draw Adam back as a replacement. Instead, THE WATCHER stood between you and the trap.",
-        "The Emergency Exit at the north-east corner of the Laboratory is now UNLOCKED. Open it to decide your ending."
+        "مشروع «الصدى العميق» — القطاع B2:",
+        "في ليلة 03:17، سُجل تذبذب صوتي غير مسبوق داخل الأنفاق. النظام لم يعد يكتفي بتسجيل الأصوات؛ بل بدأ يصنع نسخة متزامنة منها لإغواء الضحايا.",
+        "أمرنا بالإخلاء الفوري، لكن الباحث طارق رفض المغادرة قبل إغلاق البوابة الداخلية، ولم يُعثر له على أثر."
+      ]
+    },
+    doc_surveillance_log: {
+      id: "doc_surveillance_log",
+      title: "سجل غرفة المراقبة",
+      meta: "دليل 7 · غرفة المراقبة",
+      evidence: true,
+      cinematic: "مستحيل... الشاشة تعرضني واقفاً أمام المنزل رقم 17 قبل سنوات من وصولي!",
+      body: [
+        "الأرشيف البصري — كاميرا رقم 04 (المنزل 17):",
+        "تاريخ التسجيل: قبل 18 سنة — الساعة 03:17.",
+        "يظهر في الكادر شاب في الرابعة والعشرين من عمره يحمل مصباحاً وينظر مباشرة إلى العدسة.",
+        "النظام لا يحاكي الأصوات فقط... إنه يعيد كتابة اللحظات الزمنية في وادي الظلال."
+      ]
+    },
+    doc_final_truth: {
+      id: "doc_final_truth",
+      title: "السجل الأخير ليوسف",
+      meta: "دليل 8 · غرفة التحكم الرئيسية",
+      evidence: true,
+      cinematic: "الآن عرفت الحقيقة الكاملة... عليّ اختيار ما أفعله بالنظام القديم في لوحة التحكم.",
+      body: [
+        "آدم... إن كنت تقرأ هذا فقد وصلت إلى غرفة التحكم.",
+        "الظل ليس وحشاً جاء من خارج القرية، بل هو أثر الأشخاص الذين ابتلعتهم الحلقة الصوتية حين أُعيد تشغيل النظام ليلة 03:17.",
+        "أنا عالق داخل الإشارة حتى أحميك من نفس المصير. يمكنك إيقاف النظام كلياً وتحريرنا، أو الهروب قبل أن تنطفئ الطاقة، أو إبقاء الاستماع إلى الرسالة الأخيرة."
       ]
     }
   },
 
   tapes: {
-    tape_lullaby: {
-      id: "tape_lullaby",
-      title: "Cassette Tape #1 — The Nursery",
-      meta: "Recorded April 14, 1998",
+    tape_road_voice: {
+      id: "tape_road_voice",
+      title: "صوت بعيد من الضباب",
+      meta: "تسجيل بيئي · الطريق المظلم",
       lines: [
-        "[STATIC] ...Nurse Ellen speaking. Bed 3 is empty again.",
-        "The boys say a tall shadow stands where the wallpaper peels.",
-        "Shine your flashlight directly at it if it gets close. It hates the beam...",
-        "[MUSIC BOX CHIME] ...Look for the scorched photograph near the beds."
+        "[صوت رياح ومطر غزير...]",
+        "آدم... آدم... أنا هنا قرب البوابة...",
+        "لا تطفئ المصباح... واقترب من وادي الظلال."
       ]
     },
-    tape_nurse: {
-      id: "tape_nurse",
-      title: "Cassette Tape #2 — 04:19",
-      meta: "Recorded April 19, 1998",
+    tape_father_h17: {
+      id: "tape_father_h17",
+      title: "تسجيل الأب — المنزل 17",
+      meta: "شريط كاسيت #1 · قبل 18 سنة",
       lines: [
-        "[CLANG] The plates just flew off the serving counter!",
-        "Look at the Dining Room clock—frozen at four nineteen. Zero-four-one-nine.",
-        "There is a hidden archive behind the north wall once you find the Director's spare key."
+        "[تشويش] ...إذا انقطعت الكهرباء الليلة، اجمعوا الأهل واخرجوا فوراً.",
+        "الساعات كلها تجمدت عند الثالثة وسبع عشرة دقيقة.",
+        "إن سمعتم صوتي يناديكم من الغابة، تذكروا... أنا ما زلت في المختبر بالأسفل."
       ]
     },
-    tape_director: {
-      id: "tape_director",
-      title: "Cassette Tape #3 — Director Hale",
-      meta: "Recorded April 20, 1998",
+    tape_samer_hosp: {
+      id: "tape_samer_hosp",
+      title: "تسجيل الدكتور سامر — المستشفى",
+      meta: "شريط كاسيت #2 · جناح الملاحظة",
       lines: [
-        "If you're listening to this, Adam, my letter reached you in 2026.",
-        "Yes—I sent it. Project Hollow began as a cure for grief, and it became a prison.",
-        "The Carters stole you to save you. Your brother stayed behind in the dark."
+        "[طنين أجهزة طبية] ...الحالات تتزايد بعد منتصف الليل.",
+        "الظل يظهر دائماً عند أطراف الضوء. وجهه غير واضح، ويتحرك ببطء مريب.",
+        "سلطوا المصباح عليه إن اقترب... وسارعوا بإعادة تشغيل الفيوزات قبل نفاد الطاقة."
       ]
     },
-    tape_final: {
-      id: "tape_final",
-      title: "Cassette Tape #4 — Miriam Carter",
-      meta: "Recorded April 19, 1998 — Lab B2",
+    tape_youssef_lab: {
+      id: "tape_youssef_lab",
+      title: "تسجيل يوسف — المختبر السري",
+      meta: "شريط كاسيت #3 · القطاع B2",
       lines: [
-        "Thomas, grab Adam! The containment glass is cracking!",
-        "Julian took the surge so his little brother could live a normal life.",
-        "Read Subject 04's file on the exam table, then open the Emergency Exit."
+        "[أنفاس متلاحقة وتشويش حاد...]",
+        "\"آدم، إذا وصلت إلى هنا، فأنت تعرف الآن أن ما حدث لم يكن مجرد اختفاء...\"",
+        "\"هناك شيء في هذه القرية يقلد أصوات الناس.\"",
+        "\"اتجه إلى غرفة المراقبة، وشاهد الشاشة رقم أربعة قبل أن تنطفئ الأنوار.\""
+      ]
+    },
+    tape_final_signal: {
+      id: "tape_final_signal",
+      title: "الإشارة الأخيرة — غرفة التحكم",
+      meta: "شريط كاسيت #4 · توقيت 03:17",
+      lines: [
+        "[تتوقف كل أصوات المطر فجأة...]",
+        "\"آدم... هل تسمعني؟ هذه ليست المرة الأولى التي تصل فيها إلى هنا.\"",
+        "\"اختر بحكمة على لوحة التحكم الرئيسية.\""
       ]
     }
+  },
+
+  hintsByZone: {
+    road: "افحص هاتفك على لوحة السيارة أو اضغط E للخروج منها، ثم اتجه شمالاً نحو بوابة قرية وادي الظلال.",
+    village: "ابحث عند الدكان المغلق عن مفتاح المنزل رقم 17، والتقط الصورة العائلية قرب المسجد قبل التوجه غرباً للمنزل.",
+    house17: "تفقد درج المكتب للحصول على مفتاح الغرفة المغلقة، واقرأ مذكرات الأب ورسالة يوسف لتفتح طريق المستشفى شرقاً.",
+    hospital: "اجمع الفيوزات الكهربائية من غرف المرضى وأدخل شيفرة 0317 على باب غرفة الحجر لاستعادة الطاقة ومفتاح الغابة.",
+    forest: "اتبع العلامات الخضراء/العنبرية المضيئة المحفورة على جذوع الأشجار. إن ظهر الظل، سلّط المصباح عليه أو تقدم نحو الضوء.",
+    lab: "ابحث عن تسجيل يوسف وملف التجربة الصوتية داخل المختبر، ثم اعبر شمالاً نحو غرفة المراقبة والتحكم.",
+    control: "شاهد شاشة المراقبة واقرأ السجل الأخير ليوسف، ثم تفاعل مع لوحة التحكم الرئيسية لاختيار النهاية."
   },
 
   endings: {
-    true: {
-      eyebrow: "True Ending · Complete Investigation",
-      title: "The Truth Behind Saint Mary",
+    truth: {
+      id: "truth",
+      eyebrow: "النهاية الأولى · الحقيقة الكاملة",
+      title: "الحقيقة",
+      subtitle: "وادي الظلال · فجر جديد بعد 18 سنة",
       paragraphs: [
-        "As the steel emergency exit groans open into Blackwood's pale dawn fog, you pause and look back through the observation glass.",
-        "With the full dossier clutched to your chest, the truth is undeniable: Director Hale's anonymous letter was a trap to drag Subject 04 back into Project Hollow—and THE WATCHER was your brother Julian, keeping you alive long enough to expose the cover-up.",
-        "For the first time in twenty-eight years, the red emergency bulbs steady and go quiet. Julian bows his shadowed head once, fading peacefully into the hum of the dying laboratory as you step out into the morning."
+        "بيدين مرتجفتين، أنزل آدم مفتاح الإيقاف الكامل في لوحة التحكم الرئيسية. دوّت أنابيب المنشأة السفلية بصوت عميق قبل أن يسود صمت مطبق لأول مرة منذ ثماني عشرة سنة.",
+        "على شاشات المراقبة، بدأت الخطوط الصوتية بالتلاشي واحدة تلو الأخرى. ومن خلف زجاج العزل، توقفت هيئة «الظل» عن الارتجاف واختفى صداها في الضوء الدافئ الذي أضاء القاعة أخيراً.",
+        "عثر آدم على السجل الكامل لحادثة 03:17: لم يكن يوسف قد غادر القرية يوماً، بل ضحّى بنفسه داخل النظام ليمنع الظاهرة من الخروج إلى العالم. حين فتح آدم بوابة الطوارئ نحو الفجر، كانت الساعات في وادي الظلال قد بدأت تدق من جديد: 03:18."
       ]
     },
-    incomplete: {
-      eyebrow: "Alternate Ending · Unanswered Questions",
-      title: "Blind Escape",
+    disappearance: {
+      id: "disappearance",
+      eyebrow: "النهاية الثانية · مصير غامض",
+      title: "الاختفاء",
+      subtitle: "وادي الظلال · الساعة لا تزال 03:17",
       paragraphs: [
-        "You slam through the emergency exit and sprint down the muddy trail away from Saint Mary, refusing to look back.",
-        "You survived the night—yet whole chapters of 1998 remain missing from your case notes. You never uncovered who mailed the anonymous letter or why the county left Blackwood empty.",
-        "Far behind you, high above the orphanage porch, a tall silhouette steps behind the cracked glass and watches your headlights vanish into the trees. Explore again and collect at least 5 of 6 Evidence files to unlock the True Ending."
+        "اندفع آدم خارج غرفة التحكم قبل أن تكتمل الصورة لديه. كانت الأدلة ناقصة، ولم يفهم أبداً لماذا ظهر وجهه في تسجيل قديم قبل وصوله بثماني عشرة سنة.",
+        "مع انطفاء مصابيح الطوارئ الحمراء، انهار الصمت في الممرات وعاد صوت المطر يتسرب من السقف. ركض نحو الغابة، لكن صوت يوسف عاد يناديه من كل اتجاه... هذه المرة من خلفه وأمامه في الوقت نفسه.",
+        "في الصباح التالي، عُثر على سيارة آدم متوقفة على الطريق الجبلي بلا سائق. وكان الهاتف على لوحة القيادة لا يزال يعرض رسالة واحدة لم يُقرأ ردها... أعد اللعب واجمع 6 من أصل 8 أدلة لاكتشاف الحقيقة."
+      ]
+    },
+    last_message: {
+      id: "last_message",
+      eyebrow: "النهاية الثالثة · الرسالة الأخيرة (نهاية سرية)",
+      title: "الرسالة الأخيرة",
+      subtitle: "تمهيد للجزء الثاني · وادي الظلال",
+      paragraphs: [
+        "بدلاً من إيقاف النظام، مدّ آدم يده نحو مفتاح الاستقبال وفتح القناة الصوتية على آخرها. امتلأت غرفة التحكم بأنفاس هادئة وأصوات مطر قديم، قبل أن تضيء الشاشة رقم 04 بوجه آدم نفسه من جهة أخرى.",
+        "قال الصوت من خلف الشاشة بنبرة مطابقة تماماً لصوت آدم: \"أخيراً سمعتني... أنا لم أكن يوسف. أنا من أرسل إليك الرسالة كي لا تتأخر على ليلتنا الأخيرة.\"",
+        "قبل أن ينقطع التيار، التقط هاتف آدم إشارة ضعيفة لأول مرة طوال الليل، وظهر إشعار رسالة جديدة موجّهة إلى رقم آخر في مدينة بعيدة... \"إذا وصلت إليك هذه الرسالة، فلا تأتِ إلى وادي الظلال بعد منتصف الليل.\""
       ]
     }
-  },
-
-  safeCode: "0419"
+  }
 };

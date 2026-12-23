@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from "react";
-import { Car, Skull, Trophy } from "lucide-react";
+import { Car, ShieldAlert, Skull, Trophy } from "lucide-react";
 import { ControlsGuide } from "./components/ControlsGuide";
 import { ElgWorldStage } from "./components/ElgWorldStage";
+import { FinalWhistleStage } from "./components/FinalWhistleStage";
 import {
   FootballStage,
   FootballStageHandle,
@@ -58,20 +59,20 @@ export default function App() {
             <div
               role="tablist"
               aria-label="اختيار اللعبة"
-              className="grid grid-cols-3 gap-2.5 sm:flex sm:w-fit sm:gap-3"
+              className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:w-fit sm:gap-3"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeGame === "football"}
                 onClick={() => setActiveGame("football")}
-                className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition-all cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
                   activeGame === "football"
                     ? "border-[#1EE3B6] bg-[#1EE3B6]/15 text-[#1EE3B6]"
                     : "border-white/10 bg-[#111A15] text-[#A6B8AD] hover:border-white/25 hover:text-[#F3F7F4]"
                 }`}
               >
-                <Trophy className="h-4 w-4" aria-hidden="true" />
+                <Trophy className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>كرة القدم 3D</span>
               </button>
               <button
@@ -79,13 +80,13 @@ export default function App() {
                 role="tab"
                 aria-selected={activeGame === "world"}
                 onClick={() => setActiveGame("world")}
-                className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition-all cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
                   activeGame === "world"
                     ? "border-[#FFB300] bg-[#FFB300]/15 text-[#FFB300]"
                     : "border-white/10 bg-[#111A15] text-[#A6B8AD] hover:border-white/25 hover:text-[#F3F7F4]"
                 }`}
               >
-                <Car className="h-4 w-4" aria-hidden="true" />
+                <Car className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>elg world</span>
               </button>
               <button
@@ -101,6 +102,20 @@ export default function App() {
               >
                 <Skull className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>THE LAST NIGHT</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeGame === "whistle"}
+                onClick={() => setActiveGame("whistle")}
+                className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs sm:px-4 sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  activeGame === "whistle"
+                    ? "border-[#C92A2A] bg-[#C92A2A]/20 text-[#FF8787]"
+                    : "border-white/10 bg-[#111A15] text-[#A6B8AD] hover:border-white/25 hover:text-[#F3F7F4]"
+                }`}
+              >
+                <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>الصافرة الأخيرة (+18)</span>
               </button>
             </div>
 
@@ -122,6 +137,7 @@ export default function App() {
 
                 <FootballStage
                   ref={stageHandleRef}
+                  stats={stats}
                   onMatchComplete={handleMatchComplete}
                 />
               </>
@@ -143,15 +159,15 @@ export default function App() {
 
                 <ElgWorldStage />
               </>
-            ) : (
+            ) : activeGame === "lastnight" ? (
               <>
                 <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#E5383B] sm:text-3xl" dir="ltr">
-                      THE LAST NIGHT — 30 MINUTES
+                    <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#F472B6] sm:text-3xl">
+                      THE LAST NIGHT — سر مدينة الأحلام
                     </h1>
                     <p className="mt-1 text-sm text-[#9FB2A7]">
-                      تجربة رعب نفسي وبقاء من منظور الشخص الأول (30 دقيقة · 5 فصول · نهايتان مختلفتان) — اكتشف لغز الرسالة المجهولة وحادثة 1998.
+                      مصانع أرض الأحلام (1998–2006) في مدينة نوران — استكشف سر PROJECT DREAM مع السيد قمر وVEXOR وGRIMLOCK وJINX.
                     </p>
                   </div>
                   <p className="text-xs font-medium text-[#8CA094] whitespace-nowrap">
@@ -160,6 +176,24 @@ export default function App() {
                 </div>
 
                 <TheLastNightStage />
+              </>
+            ) : (
+              <>
+                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#FF6B6B] sm:text-3xl">
+                      الملعب المهجور: الصافرة الأخيرة (+18)
+                    </h1>
+                    <p className="mt-1 text-sm text-[#9FB2A7]">
+                      7 مراحل مطاردة ورعب داخل «ملعب النجوم» ضد التميمة زعبول (3 أمتار)، الحكم الصامت، وكوكي — بدعم يد تحكم PlayStation والهاتف.
+                    </p>
+                  </div>
+                  <p className="text-xs font-medium text-[#8CA094] whitespace-nowrap">
+                    تطوير الموقع: <span className="text-[#FFD23F]">محمد لكناوي</span>
+                  </p>
+                </div>
+
+                <FinalWhistleStage />
               </>
             )}
           </section>
@@ -182,7 +216,7 @@ export default function App() {
             محمد <span className="text-[#1EE3B6]">elg</span>
           </p>
           <p>
-            كرة القدم 3D · elg world · THE LAST NIGHT · تطوير:{" "}
+            كرة القدم 3D · elg world · THE LAST NIGHT · الصافرة الأخيرة · تطوير:{" "}
             <span className="text-[#FFD23F]">محمد لكناوي</span>
           </p>
         </div>

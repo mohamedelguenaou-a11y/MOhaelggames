@@ -1,6 +1,6 @@
 import { Play } from "lucide-react";
 
-export type ActiveGame = "football" | "world" | "lastnight";
+export type ActiveGame = "football" | "world" | "lastnight" | "whistle";
 
 interface TopBarProps {
   activeGame: ActiveGame;
@@ -76,6 +76,17 @@ export function TopBar({ activeGame, onSelectGame, onQuickPlay }: TopBarProps) {
           >
             THE LAST NIGHT
           </button>
+          <button
+            type="button"
+            onClick={() => onSelectGame("whistle")}
+            className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              activeGame === "whistle"
+                ? "text-[#F59E0B] font-bold"
+                : "hover:text-[#F3F7F4]"
+            }`}
+          >
+            الصافرة الأخيرة
+          </button>
           {activeGame === "football" && (
             <>
               <a
@@ -110,7 +121,9 @@ export function TopBar({ activeGame, onSelectGame, onQuickPlay }: TopBarProps) {
               ? "bg-[#FFB300] text-[#14161B] hover:bg-[#FFC433]"
               : activeGame === "lastnight"
                 ? "bg-[#E5383B] text-white hover:bg-[#F24B4E]"
-                : "bg-[#1EE3B6] text-[#07261E] hover:bg-[#38ECC3]"
+                : activeGame === "whistle"
+                  ? "bg-[#C92A2A] text-white hover:bg-[#E03131]"
+                  : "bg-[#1EE3B6] text-[#07261E] hover:bg-[#38ECC3]"
           }`}
         >
           <Play className="h-4 w-4 fill-current" aria-hidden="true" />
@@ -119,7 +132,9 @@ export function TopBar({ activeGame, onSelectGame, onQuickPlay }: TopBarProps) {
               ? "elg world"
               : activeGame === "lastnight"
                 ? "THE LAST NIGHT"
-                : "ابدأ اللعب"}
+                : activeGame === "whistle"
+                  ? "الصافرة الأخيرة"
+                  : "ابدأ اللعب"}
           </span>
         </button>
       </div>

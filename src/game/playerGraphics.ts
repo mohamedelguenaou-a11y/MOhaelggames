@@ -1093,27 +1093,27 @@ export function createSockTexture(
 
   // Subtle ribbed knit texture & calf contour shading
   for (let x = 0; x < 128; x += 4) {
-    ctx.fillStyle = x % 8 === 0 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.05)";
+    ctx.fillStyle = x % 8 === 0 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.05)";
     ctx.fillRect(x, 0, 2, 256);
   }
   const shade = ctx.createLinearGradient(0, 0, 128, 0);
-  shade.addColorStop(0, "rgba(0,0,0,0.28)");
-  shade.addColorStop(0.5, "rgba(255,255,255,0.08)");
-  shade.addColorStop(1, "rgba(0,0,0,0.28)");
+  shade.addColorStop(0, "rgba(0,0,0,0.32)");
+  shade.addColorStop(0.5, "rgba(255,255,255,0.09)");
+  shade.addColorStop(1, "rgba(0,0,0,0.32)");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, 128, 256);
 
-  // Classic PES 2013 fold-over top cuff & triple stripes (like Montolivo & El Shaarawy)
-  ctx.fillStyle = stripeHex;
-  ctx.fillRect(0, 0, 128, 54);
+  // Reference hooped sock band: top cuff stripes + bold red band framed by gold stripes
   ctx.fillStyle = accentHex;
-  ctx.fillRect(0, 12, 128, 8);
-  ctx.fillRect(0, 28, 128, 8);
-  ctx.fillRect(0, 44, 128, 8);
-
-  // Crisp subtle horizontal divider below cuff
-  ctx.fillStyle = "rgba(0,0,0,0.3)";
-  ctx.fillRect(0, 54, 128, 4);
+  ctx.fillRect(0, 10, 128, 6);
+  ctx.fillRect(0, 26, 128, 6);
+  ctx.fillStyle = stripeHex;
+  ctx.fillRect(0, 56, 128, 30);
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(0, 48, 128, 8);
+  ctx.fillRect(0, 86, 128, 10);
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.fillRect(0, 96, 128, 3);
 
   // Subtle shin-guard highlight strip down center
   const shinHi = ctx.createLinearGradient(44, 0, 84, 0);
@@ -1121,13 +1121,11 @@ export function createSockTexture(
   shinHi.addColorStop(0.5, "rgba(255,255,255,0.12)");
   shinHi.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = shinHi;
-  ctx.fillRect(44, 72, 40, 120);
+  ctx.fillRect(44, 106, 40, 110);
 
-  // Crisp ankle athletic tape wrap above cleat collar
-  ctx.fillStyle = "#f1f5f9";
-  ctx.fillRect(0, 224, 128, 24);
-  ctx.fillStyle = "rgba(0,0,0,0.18)";
-  ctx.fillRect(0, 224, 128, 2);
+  // Low dark ankle transition right above cleat collar
+  ctx.fillStyle = "rgba(0,0,0,0.24)";
+  ctx.fillRect(0, 240, 128, 16);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1136,8 +1134,8 @@ export function createSockTexture(
 }
 
 /**
- * Draped PES 2013 football shorts texture with side seam stripes, bottom hem border,
- * and realistic fabric crease shading.
+ * Draped football shorts texture matching reference: clean fabric crease shading,
+ * subtle hem trim, and embroidered shield crest on the right thigh.
  */
 export function createShortsTexture(
   baseHex: string,
@@ -1152,15 +1150,15 @@ export function createShortsTexture(
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, 256, 128);
 
-  // Fabric fold/crease shading
+  // Realistic fabric fold/crease shading
   const sideAO = ctx.createLinearGradient(0, 0, 256, 0);
-  sideAO.addColorStop(0, "rgba(0,0,0,0.22)");
+  sideAO.addColorStop(0, "rgba(0,0,0,0.28)");
   sideAO.addColorStop(0.5, "rgba(255,255,255,0.06)");
-  sideAO.addColorStop(1, "rgba(0,0,0,0.22)");
+  sideAO.addColorStop(1, "rgba(0,0,0,0.28)");
   ctx.fillStyle = sideAO;
   ctx.fillRect(0, 0, 256, 128);
 
-  ctx.strokeStyle = "rgba(0,0,0,0.14)";
+  ctx.strokeStyle = "rgba(0,0,0,0.16)";
   ctx.lineWidth = 4;
   for (const x of [36, 92, 164, 218]) {
     ctx.beginPath();
@@ -1169,10 +1167,73 @@ export function createShortsTexture(
     ctx.stroke();
   }
 
-  // Side accent trim bands & crisp bottom hem border
+  // Subtle side seam & crisp bottom hem border
   ctx.fillStyle = trimHex;
-  ctx.fillRect(0, 114, 256, 14);
-  ctx.fillRect(122, 0, 12, 118);
+  ctx.fillRect(0, 118, 256, 10);
+  ctx.fillRect(125, 0, 6, 118);
+
+  // Small red/gold crest badge on thigh
+  ctx.save();
+  ctx.translate(190, 82);
+  ctx.fillStyle = "#c81d28";
+  ctx.beginPath();
+  ctx.moveTo(-10, -11);
+  ctx.lineTo(10, -11);
+  ctx.lineTo(9, 3);
+  ctx.lineTo(0, 13);
+  ctx.lineTo(-9, 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#e8c868";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+/**
+ * Iconic vibrant blue & bright orange football boot texture with white triple side stripes.
+ */
+export function createBlueOrangeBootTexture(
+  maxAnisotropy: number
+): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext("2d")!;
+
+  // Electric blue main boot upper
+  const grad = ctx.createLinearGradient(0, 0, 256, 128);
+  grad.addColorStop(0, "#1065e8");
+  grad.addColorStop(0.6, "#1f7fff");
+  grad.addColorStop(1, "#0c4fb8");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Bright orange forefoot, toe box & sole rim
+  ctx.fillStyle = "#ff5b1c";
+  ctx.fillRect(0, 84, 256, 44);
+  ctx.fillRect(0, 0, 74, 128);
+
+  // Crisp triple white diagonal athletic stripes on midfoot
+  ctx.fillStyle = "#f4f7fb";
+  for (const x of [98, 122, 146]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 22);
+    ctx.lineTo(x + 12, 22);
+    ctx.lineTo(x - 6, 86);
+    ctx.lineTo(x - 18, 86);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // White lace highlights
+  ctx.fillStyle = "rgba(255,255,255,0.65)";
+  ctx.fillRect(108, 10, 48, 8);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

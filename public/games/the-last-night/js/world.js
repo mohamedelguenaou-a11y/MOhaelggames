@@ -1,32 +1,39 @@
 /**
- * THE LAST NIGHT — 8 Connected 3D Environments Builder (Three.js r128)
- * 1. Abandoned Village (Blackwood)    [X:-22..22, Z:16..46, Y:0]
- * 2. Orphanage Entrance (Saint Mary)  [X:-12..12, Z:10..17, Y:0]
- * 3. Reception Area (Main Hub)        [X:-9..9,   Z:-6..10, Y:0]
- * 4. Children's Bedrooms (West Wing)  [X:-23..-9, Z:-6..9,  Y:0]
- * 5. Dining Room (East Wing)          [X:9..23,   Z:-6..9,  Y:0]
- * 6. Director's Office (North Admin)  [X:-6..6,   Z:-18..-6,Y:0]
- * 7. Underground Basement (Level B1)  [Stairs X:-9.2..-6.2, Z:-6..-16, Y:0->-3.8]
- *                                     [Hall   X:-18..6,    Z:-30..-16, Y:-3.8]
- * 8. Secret Laboratory (Project B2)   [X:-15..3,  Z:-46..-30,Y:-3.8]
+ * THE LAST NIGHT — الليلة الأخيرة
+ * بناء العالم ثلاثي الأبعاد الكامل لقرية وادي الظلال (8 فصول متصلة)
+ * 1. الطريق المظلم       (X:-12..12,  Z:44..62,   Y:0)
+ * 2. القرية المهجورة     (X:-24..24,  Z:8..44,    Y:0)
+ * 3. المنزل رقم 17       (X:-27..-11, Z:11..25,   Y:0)
+ * 4. المستشفى المهجور    (X:11..27,   Z:11..27,   Y:0)
+ * 5. الغابة السوداء       (X:-22..22,  Z:-24..8,   Y:0)
+ * 6. المختبر السري       (X:-14..14,  Z:-42..-30, Y:-4.0)
+ * 7/8. المراقبة والتحكم   (X:-14..14,  Z:-54..-42, Y:-4.0)
  */
 window.TLN_WORLD = (function () {
-  function build(scene, textures, isSoftwareGl) {
+  function build(scene, tex, isSoftwareGl) {
     const colliders = [];
     const interactables = [];
     const doors = {};
+    const drawers = {};
     const flickeringLights = [];
+    const hospitalLights = [];
     const labLights = [];
-    const labTankFluids = [];
-    let rockingChair = null;
-    let fuseBoxLever = null;
-    let fuseSlotMeshes = [];
+    const controlLights = [];
+    const tankFluids = [];
+    const rainDrops = [];
+    let hospFuseIndicators = [];
+    let hospBreakerLever = null;
+    let carGroup = null;
+    let lightningLight = null;
+    let shadowTreeMark = null;
+    let emergencyMode = false;
+    let rainEnabled = true;
 
     function addCollider(minX, maxX, minZ, maxZ, minY, maxY, tag) {
       const col = {
         minX, maxX, minZ, maxZ,
-        minY: minY === undefined ? -1 : minY,
-        maxY: maxY === undefined ? 4.5 : maxY,
+        minY: minY === undefined ? -6 : minY,
+        maxY: maxY === undefined ? 6 : maxY,
         enabled: true,
         tag: tag || "solid"
       };
@@ -35,1087 +42,954 @@ window.TLN_WORLD = (function () {
     }
 
     function addWall(x, y, z, w, h, d, mat, collide, castSh) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      mesh.position.set(x, y + h / 2, z);
-      mesh.receiveShadow = true;
-      mesh.castShadow = !!castSh;
-      scene.add(mesh);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y + h / 2, z);
+      m.receiveShadow = true;
+      m.castShadow = !!castSh && !isSoftwareGl;
+      scene.add(m);
       if (collide !== false) {
         addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y, y + h);
       }
-      return mesh;
+      return m;
     }
 
-    // Shared PBR materials
-    const matGravel = new THREE.MeshStandardMaterial({ map: textures.gravel, roughness: 0.96, metalness: 0.0 });
-    const matRoad = new THREE.MeshStandardMaterial({ map: textures.road, roughness: 0.92, metalness: 0.04 });
-    const matBrick = new THREE.MeshStandardMaterial({ map: textures.brick, roughness: 0.88, metalness: 0.05 });
-    const matWallRec = new THREE.MeshStandardMaterial({ map: textures.wallReception, roughness: 0.9, metalness: 0.0 });
-    const matWallBed = new THREE.MeshStandardMaterial({ map: textures.wallBed, roughness: 0.92, metalness: 0.0 });
-    const matWallOff = new THREE.MeshStandardMaterial({ map: textures.wallOffice, roughness: 0.88, metalness: 0.04 });
-    const matWoodFloor = new THREE.MeshStandardMaterial({ map: textures.woodFloor, roughness: 0.78, metalness: 0.04 });
-    const matDarkWood = new THREE.MeshStandardMaterial({ map: textures.darkWood, roughness: 0.7, metalness: 0.06 });
-    const matDiningTile = new THREE.MeshStandardMaterial({ map: textures.diningTile, roughness: 0.56, metalness: 0.08 });
-    const matLabTile = new THREE.MeshStandardMaterial({ map: textures.labTile, roughness: 0.38, metalness: 0.14 });
-    const matConcrete = new THREE.MeshStandardMaterial({ map: textures.concrete, roughness: 0.92, metalness: 0.05 });
-    const matCeiling = new THREE.MeshStandardMaterial({ color: 0x19191b, roughness: 0.95, metalness: 0.0 });
-    const matMetalRust = new THREE.MeshStandardMaterial({ color: 0x3b2c25, roughness: 0.76, metalness: 0.72 });
-    const matIron = new THREE.MeshStandardMaterial({ color: 0x1f2326, roughness: 0.52, metalness: 0.82 });
-    const matBrass = new THREE.MeshStandardMaterial({ color: 0xb99142, roughness: 0.32, metalness: 0.88 });
-    const matDoorWood = new THREE.MeshStandardMaterial({ map: textures.doorWood, roughness: 0.78, metalness: 0.04 });
-    const matDoorSteel = new THREE.MeshStandardMaterial({ map: textures.doorSteel, roughness: 0.48, metalness: 0.78 });
-    const matMattress = new THREE.MeshStandardMaterial({ color: 0x6b6355, roughness: 0.95, metalness: 0.0 });
-    const matBlanket = new THREE.MeshStandardMaterial({ color: 0x2e3b42, roughness: 0.96, metalness: 0.0 });
-    const matPaper = new THREE.MeshStandardMaterial({ color: 0xd8cdb4, roughness: 0.86, metalness: 0.0, emissive: 0x241d14, emissiveIntensity: 0.45 });
-    const matGlass = new THREE.MeshStandardMaterial({ color: 0x6ba8a2, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.28, depthWrite: false });
-    const matPuddle = new THREE.MeshStandardMaterial({ color: 0x18262b, roughness: 0.08, metalness: 0.65, transparent: true, opacity: 0.62 });
-
-    function addCeilingLight(x, y, z, color, intensity, distance, flicker, isLab) {
-      const group = new THREE.Group();
-      group.position.set(x, y, z);
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.35, 6), matIron);
-      cord.position.y = -0.175;
-      group.add(cord);
-      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.14, 10, 1, true), matIron);
-      shade.material.side = THREE.DoubleSide;
-      shade.position.y = -0.35;
-      group.add(shade);
-      const bulbMat = new THREE.MeshBasicMaterial({ color: color });
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), bulbMat);
-      bulb.position.y = -0.4;
-      group.add(bulb);
-      scene.add(group);
-
-      const light = new THREE.PointLight(color, intensity, distance, 2);
-      light.position.set(x, y - 0.55, z);
-      scene.add(light);
-
-      const rec = { light, bulbMat, baseIntensity: intensity, phase: Math.random() * 100, rate: 0.8 + Math.random() * 1.4 };
-      if (flicker) flickeringLights.push(rec);
-      if (isLab) labLights.push(rec);
-      return rec;
+    function pbr(tObj, rough, metal, bumpScale) {
+      return new THREE.MeshStandardMaterial({
+        map: tObj.map,
+        bumpMap: tObj.bump,
+        bumpScale: bumpScale !== undefined ? bumpScale : 0.04,
+        roughness: rough,
+        metalness: metal
+      });
     }
 
-    function addDoor(id, x, y, z, width, height, axis, mat, lockedKey, label, openAngle) {
+    // PBR Materials
+    const matAsphalt = pbr(tex.asphalt, 0.42, 0.14, 0.03);
+    const matMud = pbr(tex.mud, 0.88, 0.04, 0.05);
+    const matForestFloor = pbr(tex.forestFloor, 0.94, 0.02, 0.05);
+    const matPlasterVillage = pbr(tex.plasterVillage, 0.9, 0.02, 0.06);
+    const matPlasterMosque = pbr(tex.plasterMosque, 0.86, 0.02, 0.05);
+    const matPlasterSchool = pbr(tex.plasterSchool, 0.88, 0.02, 0.05);
+    const matWallH17 = pbr(tex.wallHouse17, 0.86, 0.03, 0.05);
+    const matWallHosp = pbr(tex.wallHospital, 0.84, 0.04, 0.05);
+    const matWoodFloor = pbr(tex.woodFloor, 0.46, 0.06, 0.035);
+    const matHospTile = pbr(tex.hospTile, 0.36, 0.12, 0.025);
+    const matLabTile = pbr(tex.labTile, 0.32, 0.18, 0.02);
+    const matConcrete = pbr(tex.concrete, 0.9, 0.05, 0.05);
+    const matDoorWood = pbr(tex.doorWood, 0.72, 0.05, 0.04);
+    const matDoorSteel = pbr(tex.doorSteel, 0.45, 0.8, 0.035);
+
+    const matDarkWood = new THREE.MeshStandardMaterial({ color: 0x2a1b12, roughness: 0.7, metalness: 0.05 });
+    const matCeilingDark = new THREE.MeshStandardMaterial({ color: 0x151414, roughness: 0.95, metalness: 0.0 });
+    const matCeilingHosp = new THREE.MeshStandardMaterial({ color: 0x1c2828, roughness: 0.9, metalness: 0.02 });
+    const matIron = new THREE.MeshStandardMaterial({ color: 0x1d2226, roughness: 0.46, metalness: 0.82 });
+    const matRust = new THREE.MeshStandardMaterial({ color: 0x3b2a22, roughness: 0.78, metalness: 0.65 });
+    const matBrass = new THREE.MeshStandardMaterial({ color: 0xc29848, roughness: 0.28, metalness: 0.9 });
+    const matPaper = new THREE.MeshStandardMaterial({ color: 0xe0d5bc, roughness: 0.84, emissive: 0x281e12, emissiveIntensity: 0.45 });
+    const matPuddle = new THREE.MeshStandardMaterial({ color: 0x101c22, roughness: 0.06, metalness: 0.72, transparent: true, opacity: 0.68 });
+    const matGlass = new THREE.MeshStandardMaterial({ color: 0x62a8a2, roughness: 0.1, metalness: 0.16, transparent: true, opacity: 0.28, depthWrite: false });
+    const matBark = new THREE.MeshStandardMaterial({ color: 0x1e1813, roughness: 0.96, metalness: 0.0 });
+    const matPine = new THREE.MeshStandardMaterial({ color: 0x101d15, roughness: 0.92, metalness: 0.0 });
+    const matMattress = new THREE.MeshStandardMaterial({ color: 0x6e6a62, roughness: 0.94 });
+    const matBlanket = new THREE.MeshStandardMaterial({ color: 0x28403e, roughness: 0.95 });
+
+    // ── Reusable helpers ──
+    function addLightFixture(x, y, z, color, intensity, distance, opts) {
+      opts = opts || {};
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      if (opts.fluorescent) {
+        const housing = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.22), matIron);
+        const tubeMat = new THREE.MeshBasicMaterial({ color: color });
+        const tube = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.06, 0.1), tubeMat);
+        tube.position.y = -0.06;
+        g.add(housing, tube);
+        scene.add(g);
+        const light = new THREE.PointLight(color, intensity, distance, 2);
+        light.position.set(x, y - 0.35, z);
+        scene.add(light);
+        const rec = { light, bulbMat: tubeMat, baseIntensity: intensity, baseColor: color, phase: Math.random() * 100, rate: 0.9 + Math.random() * 1.4 };
+        if (opts.flicker) flickeringLights.push(rec);
+        if (opts.group === "hospital") hospitalLights.push(rec);
+        if (opts.group === "lab") labLights.push(rec);
+        if (opts.group === "control") controlLights.push(rec);
+        return rec;
+      } else {
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.32, 6), matIron);
+        cord.position.y = -0.16;
+        const shade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.13, 10, 1, true), matIron);
+        shade.material.side = THREE.DoubleSide;
+        shade.position.y = -0.32;
+        const bulbMat = new THREE.MeshBasicMaterial({ color: color });
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), bulbMat);
+        bulb.position.y = -0.36;
+        g.add(cord, shade, bulb);
+        scene.add(g);
+        const light = new THREE.PointLight(color, intensity, distance, 2);
+        light.position.set(x, y - 0.5, z);
+        scene.add(light);
+        const rec = { light, bulbMat, baseIntensity: intensity, baseColor: color, phase: Math.random() * 100, rate: 0.7 + Math.random() * 1.3 };
+        if (opts.flicker) flickeringLights.push(rec);
+        if (opts.group === "hospital") hospitalLights.push(rec);
+        if (opts.group === "lab") labLights.push(rec);
+        if (opts.group === "control") controlLights.push(rec);
+        return rec;
+      }
+    }
+
+    function addDoor(id, x, y, z, width, height, axis, mat, lockedKey, label, openAngle, opts) {
+      opts = opts || {};
       const pivot = new THREE.Group();
-      const thickness = 0.14;
       const hingeX = axis === "z" ? x - width / 2 : x;
       const hingeZ = axis === "x" ? z - width / 2 : z;
       pivot.position.set(hingeX, y, hingeZ);
 
       const panel = new THREE.Mesh(
-        axis === "z"
-          ? new THREE.BoxGeometry(width, height, thickness)
-          : new THREE.BoxGeometry(thickness, height, width),
+        axis === "z" ? new THREE.BoxGeometry(width, height, 0.14) : new THREE.BoxGeometry(0.14, height, width),
         mat
       );
-      if (axis === "z") {
-        panel.position.set(width / 2, height / 2, 0);
-      } else {
-        panel.position.set(0, height / 2, width / 2);
-      }
+      if (axis === "z") panel.position.set(width / 2, height / 2, 0);
+      else panel.position.set(0, height / 2, width / 2);
       panel.castShadow = !isSoftwareGl;
       panel.receiveShadow = true;
       pivot.add(panel);
 
       // Door handle
-      const handleGeo = new THREE.SphereGeometry(0.055, 8, 8);
-      const h1 = new THREE.Mesh(handleGeo, matBrass);
-      const h2 = new THREE.Mesh(handleGeo, matBrass);
+      const hGeo = new THREE.SphereGeometry(0.055, 8, 8);
+      const h1 = new THREE.Mesh(hGeo, matBrass);
+      const h2 = new THREE.Mesh(hGeo, matBrass);
       if (axis === "z") {
-        h1.position.set(width - 0.2, 1.05, 0.1);
-        h2.position.set(width - 0.2, 1.05, -0.1);
+        h1.position.set(width - 0.22, 1.05, 0.1);
+        h2.position.set(width - 0.22, 1.05, -0.1);
       } else {
-        h1.position.set(0.1, 1.05, width - 0.2);
-        h2.position.set(-0.1, 1.05, width - 0.2);
+        h1.position.set(0.1, 1.05, width - 0.22);
+        h2.position.set(-0.1, 1.05, width - 0.22);
       }
       pivot.add(h1, h2);
       scene.add(pivot);
 
       const col = axis === "z"
-        ? addCollider(x - width / 2, x + width / 2, z - 0.18, z + 0.18, y, y + height, "door_" + id)
-        : addCollider(x - 0.18, x + 0.18, z - width / 2, z + width / 2, y, y + height, "door_" + id);
+        ? addCollider(x - width / 2, x + width / 2, z - 0.2, z + 0.2, y, y + height, "door_" + id)
+        : addCollider(x - 0.2, x + 0.2, z - width / 2, z + width / 2, y, y + height, "door_" + id);
 
-      const doorObj = {
+      const dObj = {
         id,
-        label: label || "Door",
+        label: label || "باب",
         pivot,
         panel,
         collider: col,
         lockedKey: lockedKey || null,
-        unlocked: !lockedKey,
-        requiresPower: false,
+        unlocked: !lockedKey && !opts.keypad,
+        keypad: !!opts.keypad,
         open: false,
         openProgress: 0,
         targetAngle: openAngle !== undefined ? openAngle : Math.PI * 0.56
       };
-      doors[id] = doorObj;
-
-      panel.userData.interact = {
-        type: "door",
-        doorId: id,
-        label: label || "Door"
-      };
+      doors[id] = dObj;
+      panel.userData.interact = { type: "door", doorId: id, label: dObj.label };
       interactables.push(panel);
-      return doorObj;
+      return dObj;
     }
 
     function addPickupDocument(docId, x, y, z, rotY) {
-      const group = new THREE.Group();
-      group.position.set(x, y, z);
-      group.rotation.y = rotY || 0;
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY || 0;
       const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.015, 0.42), matPaper);
-      sheet.receiveShadow = true;
-      group.add(sheet);
-      const line = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.018, 0.04), new THREE.MeshBasicMaterial({ color: 0x3b2a22 }));
-      line.position.set(0, 0.005, -0.09);
-      group.add(line);
-      scene.add(group);
-      const hit = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.65), new THREE.MeshBasicMaterial({ visible: false }));
-      hit.position.set(x, y + 0.12, z);
-      hit.userData.interact = {
-        type: "document",
-        docId,
-        label: "Read Document",
-        meshGroup: group
-      };
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 0.045), new THREE.MeshBasicMaterial({ color: 0x422d20 }));
+      stripe.position.set(0, 0.004, -0.09);
+      g.add(sheet, stripe);
+      scene.add(g);
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.75), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set(x, y + 0.14, z);
+      hit.userData.interact = { type: "document", docId, label: "قراءة الوثيقة", meshGroup: g };
       scene.add(hit);
       interactables.push(hit);
       return hit;
     }
 
     function addPickupTape(tapeId, x, y, z, rotY) {
-      const group = new THREE.Group();
-      group.position.set(x, y, z);
-      group.rotation.y = rotY || 0;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.24), matIron);
-      const labelMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.24, 0.12, 0.1),
-        new THREE.MeshStandardMaterial({ color: 0xb03e32, roughness: 0.7, emissive: 0x330d0a, emissiveIntensity: 0.4 })
-      );
-      labelMesh.position.y = 0.01;
-      const reel1 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.13, 10), matBrass);
-      reel1.position.set(-0.08, 0.01, 0.03);
-      const reel2 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.13, 10), matBrass);
-      reel2.position.set(0.08, 0.01, 0.03);
-      group.add(body, labelMesh, reel1, reel2);
-      scene.add(group);
-      const hit = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.48, 0.65), new THREE.MeshBasicMaterial({ visible: false }));
-      hit.position.set(x, y + 0.15, z);
-      hit.userData.interact = {
-        type: "tape",
-        tapeId,
-        label: "Play Cassette Tape",
-        meshGroup: group
-      };
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY || 0;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.11, 0.25), matIron);
+      const sticker = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.11), new THREE.MeshStandardMaterial({ color: 0x9c3228, emissive: 0x3b0c09, emissiveIntensity: 0.5 }));
+      const r1 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.13, 10), matBrass);
+      r1.position.set(-0.08, 0.01, 0.03);
+      const r2 = r1.clone(); r2.position.x = 0.08;
+      g.add(body, sticker, r1, r2);
+      const glow = new THREE.PointLight(0xff8c66, 0.4, 2.6, 2);
+      glow.position.y = 0.22; g.add(glow);
+      scene.add(g);
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.75), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set(x, y + 0.16, z);
+      hit.userData.interact = { type: "tape", tapeId, label: "تشغيل التسجيل الصوتي", meshGroup: g };
       scene.add(hit);
       interactables.push(hit);
       return hit;
     }
 
     function addPickupItem(itemId, x, y, z, colorHex, shape) {
-      const group = new THREE.Group();
-      group.position.set(x, y, z);
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
       if (shape === "key") {
-        const keyMat = new THREE.MeshStandardMaterial({
-          color: colorHex || 0xd4a948,
-          roughness: 0.25,
-          metalness: 0.9,
-          emissive: colorHex === 0x9aa6b2 ? 0x202a30 : 0x3d2a08,
-          emissiveIntensity: 0.55
-        });
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 8, 16), keyMat);
+        const km = new THREE.MeshStandardMaterial({ color: colorHex || 0xd4a948, roughness: 0.25, metalness: 0.9, emissive: 0x3d2a08, emissiveIntensity: 0.55 });
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 8, 16), km);
         ring.rotation.x = Math.PI / 2;
-        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 8), keyMat);
-        shaft.rotation.z = Math.PI / 2;
-        shaft.position.x = 0.19;
-        const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.06), keyMat);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 8), km);
+        shaft.rotation.z = Math.PI / 2; shaft.position.x = 0.19;
+        const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.06), km);
         teeth.position.set(0.28, 0, 0.035);
-        group.add(ring, shaft, teeth);
+        g.add(ring, shaft, teeth);
       } else if (shape === "fuse") {
-        const capMat = new THREE.MeshStandardMaterial({ color: 0xc29e52, roughness: 0.3, metalness: 0.85, emissive: 0x33240a, emissiveIntensity: 0.5 });
-        const core = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.28, 12), new THREE.MeshStandardMaterial({ color: 0xd9d2c0, roughness: 0.45, emissive: 0x2c4b44, emissiveIntensity: 0.65 }));
+        const cm = new THREE.MeshStandardMaterial({ color: 0xc8a454, roughness: 0.28, metalness: 0.85, emissive: 0x263830, emissiveIntensity: 0.55 });
+        const core = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.28, 12), new THREE.MeshStandardMaterial({ color: 0xe2dfd4, roughness: 0.4, emissive: 0x2e665c, emissiveIntensity: 0.65 }));
         core.rotation.z = Math.PI / 2;
-        const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.06, 12), capMat);
+        const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.06, 12), cm);
         c1.rotation.z = Math.PI / 2; c1.position.x = -0.14;
         const c2 = c1.clone(); c2.position.x = 0.14;
-        group.add(core, c1, c2);
+        g.add(core, c1, c2);
       } else {
-        // Battery
-        const bMat = new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.4, metalness: 0.6 });
-        const topMat = new THREE.MeshStandardMaterial({ color: 0xd49b2f, roughness: 0.28, metalness: 0.82, emissive: 0x3d2a08, emissiveIntensity: 0.5 });
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 12), bMat);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.061, 0.061, 0.06, 12), topMat);
+        const bm = new THREE.MeshStandardMaterial({ color: 0x26292d, roughness: 0.4, metalness: 0.6 });
+        const tm = new THREE.MeshStandardMaterial({ color: 0xd49b2f, roughness: 0.28, metalness: 0.82, emissive: 0x422d0a, emissiveIntensity: 0.5 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 12), bm);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.061, 0.061, 0.06, 12), tm);
         cap.position.y = 0.08;
-        const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 10), topMat);
+        const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.03, 10), tm);
         tip.position.y = 0.12;
-        group.add(body, cap, tip);
+        g.add(body, cap, tip);
       }
-      // Subtle glow beacon so collectibles read fairly in dark rooms
-      const glow = new THREE.PointLight(shape === "fuse" ? 0x6ce8cf : 0xffd27a, 0.55, 3.0);
-      glow.position.y = 0.2;
-      group.add(glow);
-      scene.add(group);
-
-      const hit = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.65, 0.75), new THREE.MeshBasicMaterial({ visible: false }));
+      const glow = new THREE.PointLight(shape === "fuse" ? 0x5be8c8 : 0xffcf73, 0.52, 2.8, 2);
+      glow.position.y = 0.2; g.add(glow);
+      scene.add(g);
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.65, 0.8), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.set(x, y + 0.18, z);
-      const itemMeta = window.TLN_STORY.items[itemId] || { name: "Item" };
-      hit.userData.interact = {
-        type: "item",
-        itemId,
-        shape,
-        label: "Take " + itemMeta.name,
-        meshGroup: group
-      };
+      const meta = (window.TLN_STORY.items[itemId] || { name: "عنصر" });
+      hit.userData.interact = { type: "item", itemId, shape, label: "التقاط " + meta.name, meshGroup: g };
       scene.add(hit);
       interactables.push(hit);
       return hit;
     }
 
-    function addDeadTree(x, z, scale) {
+    function addInteractiveDrawer(drawerId, x, y, z, itemId, label) {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.88, 0.68), matDarkWood);
+      base.position.set(x, y + 0.44, z);
+      base.receiveShadow = true;
+      scene.add(base);
+      addCollider(x - 0.6, x + 0.6, z - 0.36, z + 0.36, y, y + 1.0);
+
+      const drawerGroup = new THREE.Group();
+      drawerGroup.position.set(x, y + 0.66, z + 0.08);
+      const front = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.24, 0.56), new THREE.MeshStandardMaterial({ color: 0x3a2518, roughness: 0.72 }));
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), matBrass);
+      knob.position.set(0, 0, 0.3);
+      drawerGroup.add(front, knob);
+      scene.add(drawerGroup);
+
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 0.8), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set(x, y + 0.66, z + 0.24);
+      hit.userData.interact = { type: "drawer", drawerId, itemId, label: label || "فتح الدرج" };
+      scene.add(hit);
+      interactables.push(hit);
+
+      drawers[drawerId] = { id: drawerId, group: drawerGroup, baseZ: z + 0.08, open: false, progress: 0, itemId: itemId, taken: false };
+      return drawers[drawerId];
+    }
+
+    function addPineTree(x, z, scale, hasMark, markRotY) {
+      const s = scale || 1;
       const g = new THREE.Group();
       g.position.set(x, 0, z);
-      const s = scale || 1;
-      const bark = new THREE.MeshStandardMaterial({ color: 0x1b1714, roughness: 0.96, metalness: 0.0 });
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.36 * s, 5.4 * s, 7), bark);
-      trunk.position.y = 2.7 * s;
-      trunk.rotation.z = (Math.random() - 0.5) * 0.12;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.3 * s, 4.2 * s, 8), matBark);
+      trunk.position.y = 2.1 * s;
+      trunk.castShadow = !isSoftwareGl;
       g.add(trunk);
       for (let i = 0; i < 4; i++) {
-        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * s, 0.12 * s, 2.4 * s, 6), bark);
-        b.position.set((Math.random() - 0.5) * 0.4, (3.2 + i * 0.55) * s, (Math.random() - 0.5) * 0.4);
-        b.rotation.z = (i % 2 === 0 ? 1 : -1) * (0.65 + Math.random() * 0.35);
-        b.rotation.y = (i * Math.PI) / 2;
-        g.add(b);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry((1.85 - i * 0.32) * s, (2.6 - i * 0.25) * s, 8), matPine);
+        cone.position.y = (3.4 + i * 1.35) * s;
+        cone.rotation.y = i * 0.6;
+        g.add(cone);
+      }
+      if (hasMark) {
+        const mark = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.55, 0.55),
+          new THREE.MeshBasicMaterial({ map: tex.treeMark, transparent: true, opacity: 0.92, depthWrite: false })
+        );
+        mark.position.set(0, 1.85, 0.28 * s);
+        mark.rotation.y = markRotY || 0;
+        g.add(mark);
+        const markGlow = new THREE.PointLight(0xd99b42, 0.55, 4.2, 2);
+        markGlow.position.set(0, 1.85, 0.65 * s);
+        g.add(markGlow);
+        shadowTreeMark = mark;
       }
       scene.add(g);
-      addCollider(x - 0.4 * s, x + 0.4 * s, z - 0.4 * s, z + 0.4 * s, 0, 4.5);
+      addCollider(x - 0.38 * s, x + 0.38 * s, z - 0.38 * s, z + 0.38 * s, 0, 4.5);
+    }
+
+    function addStreetLamp(x, z, flicker) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 4.5, 8), matIron);
+      pole.position.y = 2.25;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.08), matIron);
+      arm.position.set(-0.32, 4.42, 0);
+      const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffc670 });
+      const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.32), lanternMat);
+      lantern.position.set(-0.62, 4.18, 0);
+      g.add(pole, arm, lantern);
+      scene.add(g);
+      const light = new THREE.PointLight(0xffb45c, 1.55, 19, 2);
+      light.position.set(x - 0.62, 4.0, z);
+      scene.add(light);
+      if (flicker) {
+        flickeringLights.push({ light, bulbMat: lanternMat, baseIntensity: 1.55, baseColor: 0xffb45c, phase: Math.random() * 10, rate: 0.65 });
+      }
+      addCollider(x - 0.18, x + 0.18, z - 0.18, z + 0.18, 0, 4.5);
+    }
+
+    function addSign(t, x, y, z, w, h, rotY) {
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, 0.1),
+        new THREE.MeshStandardMaterial({ map: t, roughness: 0.82 })
+      );
+      board.position.set(x, y, z);
+      board.rotation.y = rotY || 0;
+      scene.add(board);
+      return board;
+    }
+
+    function addWheelchair(x, y, z, rotY) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY || 0;
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.6), matIron);
+      seat.position.y = 0.52;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.65, 0.07), new THREE.MeshStandardMaterial({ color: 0x262e30, roughness: 0.88 }));
+      back.position.set(0, 0.86, -0.28);
+      const wheelGeo = new THREE.TorusGeometry(0.32, 0.032, 8, 20);
+      const wL = new THREE.Mesh(wheelGeo, matIron); wL.rotation.y = Math.PI / 2; wL.position.set(-0.34, 0.34, -0.05);
+      const wR = wL.clone(); wR.position.x = 0.34;
+      const smL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 10), matIron);
+      smL.rotation.z = Math.PI / 2; smL.position.set(-0.28, 0.11, 0.28);
+      const smR = smL.clone(); smR.position.x = 0.28;
+      g.add(seat, back, wL, wR, smL, smR);
+      scene.add(g);
+      addCollider(x - 0.45, x + 0.45, z - 0.45, z + 0.45, y, y + 1.2);
     }
 
     // ══════════════════════════════════════════════════════════════
-    // ZONE 1 & 2: ABANDONED VILLAGE (BLACKWOOD) & ORPHANAGE ENTRANCE
+    // GLOBAL OUTDOOR GROUND, MOONLIGHT & LIGHTNING
     // ══════════════════════════════════════════════════════════════
-    const outdoorGround = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), matGravel);
-    outdoorGround.rotation.x = -Math.PI / 2;
-    outdoorGround.position.set(0, -0.02, 26);
-    outdoorGround.receiveShadow = true;
-    scene.add(outdoorGround);
+    const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), matMud);
+    outerGround.rotation.x = -Math.PI / 2;
+    outerGround.position.set(0, -0.03, 22);
+    outerGround.receiveShadow = true;
+    scene.add(outerGround);
 
-    // Cobblestone road leading from village straight to porch
-    const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 34), matRoad);
+    const moon = new THREE.DirectionalLight(0x6382a8, 0.38);
+    moon.position.set(-28, 42, 48);
+    scene.add(moon);
+    const hemi = new THREE.HemisphereLight(0x28384d, 0x0e120f, 0.32);
+    scene.add(hemi);
+
+    lightningLight = new THREE.DirectionalLight(0xd8ebff, 0.0);
+    lightningLight.position.set(18, 55, 22);
+    scene.add(lightningLight);
+
+    // ══════════════════════════════════════════════════════════════
+    // ZONE 1: الطريق الجبلي المظلم (X:-12..12, Z:44..62)
+    // ══════════════════════════════════════════════════════════════
+    const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 52), matAsphalt);
     roadMesh.rotation.x = -Math.PI / 2;
-    roadMesh.position.set(0, 0.002, 31);
+    roadMesh.position.set(0, 0.005, 39);
     roadMesh.receiveShadow = true;
     scene.add(roadMesh);
 
-    // Outer village stone/fence boundaries (natural perimeter fading in fog)
-    addCollider(-23, -22, 10, 48, 0, 4);
-    addCollider(22, 23, 10, 48, 0, 4);
-    addCollider(-23, 23, 46, 47, 0, 4);
-
-    // Low crumbling courtyard wall & iron gate at Z=24
-    addWall(-13, 0, 24, 19.8, 1.35, 0.55, matBrick, true, true);
-    addWall(13, 0, 24, 19.8, 1.35, 0.55, matBrick, true, true);
-    addWall(-2.8, 0, 24, 0.85, 2.5, 0.85, matBrick, true, true);
-    addWall(2.8, 0, 24, 0.85, 2.5, 0.85, matBrick, true, true);
-    // Open iron gate leaves swung outward
-    const gateL = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.2, 0.12), matIron);
-    gateL.position.set(-3.2, 1.1, 22.8);
-    gateL.rotation.y = 0.85;
-    scene.add(gateL);
-    const gateR = gateL.clone();
-    gateR.position.set(3.2, 1.1, 22.8);
-    gateR.rotation.y = -0.85;
-    scene.add(gateR);
-
-    // Dead trees surrounding Blackwood road & yard
-    [
-      [-9, 38, 1.2], [10, 36, 1.05], [-14, 29, 1.3], [13, 28, 1.15],
-      [-11, 18, 1.0], [11.5, 19, 1.22], [-18, 36, 1.35], [17, 40, 1.1],
-      [-16, 20, 1.2], [16, 17, 1.0], [-7, 44, 0.9], [8, 43, 1.25]
-    ].forEach(function (t) { addDeadTree(t[0], t[1], t[2]); });
-
-    // Abandoned cottage silhouettes on sides of village road
-    [-16, 16].forEach(function (cx, idx) {
-      const cottage = new THREE.Group();
-      cottage.position.set(cx, 0, 33 + idx * 3);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(6.5, 3.8, 5.2), matBrick);
-      body.position.y = 1.9;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(5.2, 2.4, 4), matDarkWood);
-      roof.position.y = 4.9;
-      roof.rotation.y = Math.PI / 4;
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.3), matIron);
-      win.position.set(idx === 0 ? 3.26 : -3.26, 2.0, 0.8);
-      win.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
-      cottage.add(body, roof, win);
-      scene.add(cottage);
-      addCollider(cx - 3.3, cx + 3.3, 30.3 + idx * 3, 35.7 + idx * 3, 0, 4);
-    });
-
-    // Blackwood wooden sign
-    const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.5, 8), matDarkWood);
-    signPost.position.set(-4.2, 1.25, 36.5);
-    const signBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 0.95, 0.12),
-      new THREE.MeshStandardMaterial({ map: textures.signBlackwood, roughness: 0.85 })
-    );
-    signBoard.position.set(-4.2, 2.2, 36.5);
-    signBoard.rotation.y = 0.25;
-    scene.add(signPost, signBoard);
-
-    // Abandoned Sedan Car on village road (holds Anonymous Lure Letter — Evidence 1!)
-    const car = new THREE.Group();
-    car.position.set(1.8, 0, 35.8);
-    car.rotation.y = -0.22;
-    const carPaint = new THREE.MeshStandardMaterial({ color: 0x20272b, roughness: 0.52, metalness: 0.65 });
-    const carBody = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.66, 4.2), carPaint);
-    carBody.position.y = 0.62;
-    const carCabin = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.62, 2.05), carPaint);
-    carCabin.position.set(0, 1.22, 0.15);
-    const windMat = new THREE.MeshStandardMaterial({ color: 0x10181d, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.82 });
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.52, 2.1), windMat);
-    windshield.position.set(0, 1.22, 0.15);
-    const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 14);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.92 });
-    [[-0.96, 1.35], [0.96, 1.35], [-0.96, -1.35], [0.96, -1.35]].forEach(function (wp) {
-      const w = new THREE.Mesh(wheelGeo, wheelMat);
-      w.position.set(wp[0], 0.36, wp[1]);
-      car.add(w);
-    });
-    const headLightMat = new THREE.MeshBasicMaterial({ color: 0xffebb8 });
-    [-0.68, 0.68].forEach(function (hx) {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.08), headLightMat);
-      hl.position.set(hx, 0.68, -2.11);
-      car.add(hl);
-    });
-    const tailMat = new THREE.MeshBasicMaterial({ color: 0xb92222 });
-    [-0.68, 0.68].forEach(function (tx) {
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.08), tailMat);
-      tl.position.set(tx, 0.68, 2.11);
-      car.add(tl);
-    });
-    car.add(carBody, carCabin, windshield);
-    scene.add(car);
-    const carHeadBeam = new THREE.PointLight(0xffdca0, 1.2, 12, 2);
-    carHeadBeam.position.set(1.2, 1.0, 32.8);
-    scene.add(carHeadBeam);
-    const carTailGlow = new THREE.PointLight(0xa62020, 0.6, 5, 2);
-    carTailGlow.position.set(2.3, 0.9, 38.4);
-    scene.add(carTailGlow);
-    addCollider(0.6, 3.0, 33.5, 38.1, 0, 1.8);
-    // Anonymous Lure Letter resting on the car's hood
-    addPickupDocument("doc_lure_letter", 1.55, 0.98, 34.4, -0.2);
-
-    // Streetlamp + Wooden Bench near spawn (with Adam's note & battery)
-    const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 4.4, 8), matIron);
-    lampPole.position.set(4.1, 2.2, 33.5);
-    const lampHead = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.45), new THREE.MeshBasicMaterial({ color: 0xffc878 }));
-    lampHead.position.set(3.8, 4.25, 33.5);
-    scene.add(lampPole, lampHead);
-    const streetLight = new THREE.PointLight(0xffb563, 1.45, 18, 2);
-    streetLight.position.set(3.6, 4.1, 33.5);
-    scene.add(streetLight);
-    flickeringLights.push({ light: streetLight, bulbMat: lampHead.material, baseIntensity: 1.45, phase: 2.1, rate: 0.7 });
-
-    // Wooden mailbox at road entrance with Adam's opening note
-    const mPost = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 0.14), matDarkWood);
-    mPost.position.set(-3.2, 0.575, 39.2);
-    const mBox = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.34, 0.62), matMetalRust);
-    mBox.position.set(-3.2, 1.18, 39.2);
-    scene.add(mPost, mBox);
-    addCollider(-3.5, -2.9, 38.8, 39.6, 0, 1.6);
-    addPickupDocument("doc_letter", -3.2, 1.37, 39.2, 0.2);
-
-    // Bench with village battery
-    const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 2.0), matDarkWood);
-    benchSeat.position.set(4.2, 0.5, 32.0);
-    const benchLeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.1), matIron);
-    benchLeg1.position.set(4.2, 0.25, 31.2);
-    const benchLeg2 = benchLeg1.clone(); benchLeg2.position.z = 32.8;
-    scene.add(benchSeat, benchLeg1, benchLeg2);
-    addCollider(3.8, 4.6, 30.9, 33.1, 0, 1.0);
-    addPickupItem("battery", 4.2, 0.64, 32.1, 0xd49b2f, "battery");
-
-    // Saint Mary Orphanage Exterior Facade & Gable Roof
-    const porchFloor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.08, 5.2), matConcrete);
-    porchFloor.position.set(0, 0.01, 12.6);
-    porchFloor.receiveShadow = true;
-    scene.add(porchFloor);
-
-    // Porch pillars & canopy
-    [-3.6, 3.6].forEach(function (px) {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.42, 4.0, 0.42), matBrick);
-      col.position.set(px, 2.0, 14.8);
-      col.castShadow = !isSoftwareGl;
-      scene.add(col);
-      addCollider(px - 0.25, px + 0.25, 14.55, 15.05, 0, 4);
-    });
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.45, 5.4), matDarkWood);
-    canopy.position.set(0, 4.15, 12.6);
-    scene.add(canopy);
-    // Upper building facade for imposing silhouette
-    const upperBlock = new THREE.Mesh(new THREE.BoxGeometry(46, 5.2, 16), matBrick);
-    upperBlock.position.set(0, 6.7, 2);
-    scene.add(upperBlock);
-    const gable = new THREE.Mesh(new THREE.ConeGeometry(8.5, 4.2, 4), matDarkWood);
-    gable.position.set(0, 11.1, 9.8);
-    gable.rotation.y = Math.PI / 4;
-    gable.scale.set(1.3, 1, 0.35);
-    scene.add(gable);
-
-    // Orphanage Signboard
-    const orphanSign = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 1.4, 0.14),
-      new THREE.MeshStandardMaterial({ map: textures.signOrphanage, roughness: 0.8 })
-    );
-    orphanSign.position.set(0, 5.3, 10.35);
-    scene.add(orphanSign);
-
-    // Flickering porch lantern
-    addCeilingLight(0, 3.92, 13.0, 0xffaa55, 1.65, 16, true, false);
-
-    // Cool moonlight fill outside
-    const moonLight = new THREE.DirectionalLight(0x5b7699, 0.36);
-    moonLight.position.set(-22, 36, 42);
-    scene.add(moonLight);
-    const hemi = new THREE.HemisphereLight(0x283649, 0x10130f, 0.28);
-    scene.add(hemi);
-
-    // ══════════════════════════════════════════════════════════════
-    // ZONE 3: RECEPTION AREA (X:-9..9, Z:-6..10, Y:0..4.0)
-    // ══════════════════════════════════════════════════════════════
-    const recFloor = new THREE.Mesh(new THREE.PlaneGeometry(18, 16), matWoodFloor);
-    recFloor.rotation.x = -Math.PI / 2;
-    recFloor.position.set(0, 0.01, 2);
-    recFloor.receiveShadow = true;
-    scene.add(recFloor);
-    const recCeil = new THREE.Mesh(new THREE.PlaneGeometry(18, 16), matCeiling);
-    recCeil.rotation.x = Math.PI / 2;
-    recCeil.position.set(0, 4.0, 2);
-    scene.add(recCeil);
-
-    // South exterior wall with front doorway gap X:[-1.3, 1.3]
-    addWall(-5.2, 0, 10, 7.6, 4.2, 0.5, matBrick, true, true);
-    addWall(5.2, 0, 10, 7.6, 4.2, 0.5, matBrick, true, true);
-    addWall(0, 2.75, 10, 2.8, 1.45, 0.5, matBrick, false);
-    // Double front door (single big swinging oak door for effortless FPS traversal)
-    addDoor("entrance", 0, 0, 10, 2.6, 2.75, "z", matDoorWood, null, "Front Entrance Door", -Math.PI * 0.58);
-
-    // North wall of Reception with two doorway gaps:
-    //   Basement stairwell gap X:[-8.6, -6.8] (center -7.7, w=1.8)
-    //   Director's Office gap X:[-1.0, 1.0] (center 0, w=2.0)
-    addWall(-8.8, 0, -6, 0.5, 4.0, 0.4, matWallRec, true);
-    addWall(-3.9, 0, -6, 5.8, 4.0, 0.4, matWallRec, true);
-    addWall(5.0, 0, -6, 8.0, 4.0, 0.4, matWallRec, true);
-    addWall(-7.7, 2.6, -6, 2.0, 1.4, 0.4, matWallRec, false);
-    addWall(0, 2.6, -6, 2.2, 1.4, 0.4, matWallRec, false);
-    addDoor("director", 0, 0, -6, 2.0, 2.6, "z", matDoorWood, "key_director", "Director's Office", Math.PI * 0.55);
-    addDoor("basement", -7.7, 0, -6, 1.8, 2.6, "z", matDoorSteel, "key_basement", "Basement Stairwell (B1)", Math.PI * 0.55);
-
-    // West wall separating Reception from Children's Bedrooms (doorway Z:[0.6, 2.4])
-    addWall(-9, 0, -2.7, 0.35, 4.0, 6.6, matWallRec, true);
-    addWall(-9, 0, 6.2, 0.35, 4.0, 7.6, matWallRec, true);
-    addWall(-9, 2.6, 1.5, 0.35, 1.4, 2.0, matWallRec, false);
-    addDoor("bedrooms", -9, 0, 1.5, 1.8, 2.6, "x", matDoorWood, null, "Children's Bedrooms", -Math.PI * 0.55);
-
-    // East wall separating Reception from Dining Room (doorway Z:[0.6, 2.4])
-    addWall(9, 0, -2.7, 0.35, 4.0, 6.6, matWallRec, true);
-    addWall(9, 0, 6.2, 0.35, 4.0, 7.6, matWallRec, true);
-    addWall(9, 2.6, 1.5, 0.35, 1.4, 2.0, matWallRec, false);
-    addDoor("dining", 9, 0, 1.5, 1.8, 2.6, "x", matDoorWood, null, "Dining Room", Math.PI * 0.55);
-
-    // Reception desk (centered, player can walk smoothly around left/right)
-    addWall(0, 0, 2.2, 4.6, 1.05, 1.0, matDarkWood, true, false);
-    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.08, 1.2), matWoodFloor);
-    deskTop.position.set(0, 1.08, 2.2);
-    scene.add(deskTop);
-    // Brass reception bell
-    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.1, 14), matBrass);
-    bell.position.set(1.5, 1.17, 2.35);
-    scene.add(bell);
-    // Desk lamp glow
-    const recDeskLamp = new THREE.PointLight(0xffb870, 0.85, 8, 2);
-    recDeskLamp.position.set(-1.7, 1.55, 2.2);
-    scene.add(recDeskLamp);
-
-    // Directory sign on north wall
-    const dirBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(2.8, 1.05, 0.08),
-      new THREE.MeshStandardMaterial({ map: textures.signDirectory, roughness: 0.82 })
-    );
-    dirBoard.position.set(4.5, 2.3, -5.75);
-    scene.add(dirBoard);
-
-    // Lobby items: Visitor Ledger, Fuse I, Battery
-    addPickupDocument("doc_ledger", 0.3, 1.13, 2.25, -0.15);
-    addPickupItem("fuse_1", -1.45, 1.2, 2.15, 0xd9d2c0, "fuse");
-    addPickupItem("battery", 6.2, 0.15, 7.6, 0xd49b2f, "battery");
-    // Side waiting bench
-    addWall(6.5, 0, 6.2, 1.2, 0.52, 2.6, matDarkWood, true, false);
-    addCeilingLight(0, 4.0, 2.2, 0xffd088, 1.15, 15, true, false);
-    addCeilingLight(-5.2, 4.0, -3.2, 0x8ea6b5, 0.5, 9, false, false);
-
-    // ══════════════════════════════════════════════════════════════
-    // ZONE 4: CHILDREN'S BEDROOMS (X:-23..-9, Z:-6..9, Y:0..3.8)
-    // ══════════════════════════════════════════════════════════════
-    const bedFloor = new THREE.Mesh(new THREE.PlaneGeometry(14, 15), matWoodFloor);
-    bedFloor.rotation.x = -Math.PI / 2;
-    bedFloor.position.set(-16, 0.01, 1.5);
-    bedFloor.receiveShadow = true;
-    scene.add(bedFloor);
-    const bedCeil = new THREE.Mesh(new THREE.PlaneGeometry(14, 15), matCeiling);
-    bedCeil.rotation.x = Math.PI / 2;
-    bedCeil.position.set(-16, 3.8, 1.5);
-    scene.add(bedCeil);
-
-    // Outer bedroom walls
-    addWall(-23, 0, 1.5, 0.4, 3.8, 15.2, matWallBed, true);
-    addWall(-16, 0, -6, 14.2, 3.8, 0.4, matWallBed, true);
-    addWall(-16, 0, 9, 14.2, 3.8, 0.4, matBrick, true);
-
-    // 4 multi-part rusted iron beds
-    [[-19.5, -2.5], [-19.5, 1.5], [-19.5, 5.5], [-13.2, -3.2]].forEach(function (pos) {
-      const g = new THREE.Group();
-      g.position.set(pos[0], 0, pos[1]);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 1.3), matMetalRust);
-      frame.position.y = 0.42;
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.25, 1.32), matMetalRust);
-      head.position.set(-1.38, 0.65, 0);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 1.32), matMetalRust);
-      foot.position.set(1.38, 0.48, 0);
-      const mattress = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.24, 1.18), matMattress);
-      mattress.position.y = 0.58;
-      const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.27, 1.2), matBlanket);
-      blanket.position.set(-0.45, 0.6, 0);
-      const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.72), matPaper);
-      pillow.position.set(-1.02, 0.74, 0);
-      g.add(frame, head, foot, mattress, blanket, pillow);
-      scene.add(g);
-      addCollider(pos[0] - 1.45, pos[0] + 1.45, pos[1] - 0.7, pos[1] + 0.7, 0, 1.5);
-    });
-
-    // Wooden Crib (holds Director's Key nearby!)
-    const crib = new THREE.Group();
-    crib.position.set(-14.2, 0, 6.4);
-    const cBase = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 1.1), matDarkWood);
-    cBase.position.y = 0.48;
-    crib.add(cBase);
-    for (let i = -3; i <= 3; i++) {
-      const bar1 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.75, 6), matDarkWood);
-      bar1.position.set(i * 0.25, 0.85, 0.52);
-      const bar2 = bar1.clone(); bar2.position.z = -0.52;
-      crib.add(bar1, bar2);
-    }
-    scene.add(crib);
-    addCollider(-15.2, -13.2, 5.8, 7.0, 0, 1.3);
-
-    // Rocking chair (animates gently during horror event!)
-    rockingChair = new THREE.Group();
-    rockingChair.position.set(-16.2, 0, 6.5);
-    const rcSeat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.7), matDarkWood);
-    rcSeat.position.y = 0.5;
-    const rcBack = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.82, 0.08), matDarkWood);
-    rcBack.position.set(0, 0.9, -0.32);
-    const rcRunL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.05), matDarkWood);
-    rcRunL.position.set(-0.3, 0.04, 0);
-    const rcRunR = rcRunL.clone(); rcRunR.position.x = 0.3;
-    rockingChair.add(rcSeat, rcBack, rcRunL, rcRunR);
-    scene.add(rockingChair);
-
-    // Framed Child's Drawing ("IT WATCHES" + "04:19")
-    const drawing = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 1.38, 0.06),
-      new THREE.MeshStandardMaterial({ map: textures.childDrawing, roughness: 0.85 })
-    );
-    drawing.position.set(-22.76, 1.9, 1.5);
-    drawing.rotation.y = Math.PI / 2;
-    scene.add(drawing);
-
-    // Bedside table with Director's Key + Torn Diary + Tape #1 + Battery
-    addWall(-12.2, 0, 6.8, 0.75, 0.78, 0.75, matDarkWood, true);
-    addPickupItem("key_director", -12.2, 0.86, 6.8, 0xd4a948, "key");
-    addPickupDocument("doc_child_diary", -19.5, 0.73, 1.6, 0.3);
-    addPickupDocument("doc_photo_1998", -19.5, 0.74, 5.5, -0.22);
-    addPickupTape("tape_lullaby", -19.5, 0.73, -2.4, -0.25);
-    addPickupItem("battery", -13.2, 0.78, -3.1, 0xd49b2f, "battery");
-    addCeilingLight(-16.2, 3.8, 1.2, 0xa8c0d4, 0.82, 14, true, false);
-
-    // ══════════════════════════════════════════════════════════════
-    // ZONE 5: DINING ROOM (X:9..23, Z:-6..9, Y:0..3.8)
-    // ══════════════════════════════════════════════════════════════
-    const dinFloor = new THREE.Mesh(new THREE.PlaneGeometry(14, 15), matDiningTile);
-    dinFloor.rotation.x = -Math.PI / 2;
-    dinFloor.position.set(16, 0.01, 1.5);
-    dinFloor.receiveShadow = true;
-    scene.add(dinFloor);
-    const dinCeil = new THREE.Mesh(new THREE.PlaneGeometry(14, 15), matCeiling);
-    dinCeil.rotation.x = Math.PI / 2;
-    dinCeil.position.set(16, 3.8, 1.5);
-    scene.add(dinCeil);
-
-    addWall(23, 0, 1.5, 0.4, 3.8, 15.2, matWallRec, true);
-    // North wall split for Secret Archive door gap X:[18.1, 19.9] (center 19.0, w=1.8)
-    addWall(13.5, 0, -6, 9.2, 3.8, 0.4, matWallRec, true);
-    addWall(21.45, 0, -6, 3.1, 3.8, 0.4, matWallRec, true);
-    addWall(19.0, 2.6, -6, 2.0, 1.2, 0.4, matWallRec, false);
-    addDoor("archive", 19.0, 0, -6, 1.8, 2.6, "z", matDoorWood, "key_archive", "Secret Archive Room", Math.PI * 0.56);
-    addWall(16, 0, 9, 14.2, 3.8, 0.4, matBrick, true);
-
-    // ── Secret Archive Room (X:15.5..22.5, Z:-13.5..-6, Y:0..3.8) ──
-    const arcFloor = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 7.5), matDarkWood);
-    arcFloor.rotation.x = -Math.PI / 2;
-    arcFloor.position.set(19.0, 0.01, -9.75);
-    arcFloor.receiveShadow = true;
-    scene.add(arcFloor);
-    const arcCeil = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 7.5), matCeiling);
-    arcCeil.rotation.x = Math.PI / 2;
-    arcCeil.position.set(19.0, 3.8, -9.75);
-    scene.add(arcCeil);
-    addWall(15.5, 0, -9.75, 0.35, 3.8, 7.6, matWallOff, true);
-    addWall(22.5, 0, -9.75, 0.35, 3.8, 7.6, matWallOff, true);
-    addWall(19.0, 0, -13.5, 7.2, 3.8, 0.35, matWallOff, true);
-    addWall(19.0, 0, -11.4, 2.2, 0.9, 1.1, matDarkWood, true);
-    addPickupDocument("doc_secret_archive", 19.0, 0.93, -11.4, 0.08);
-    addPickupItem("battery", 21.2, 0.16, -12.1, 0xd49b2f, "battery");
-    addCeilingLight(19.0, 3.8, -9.8, 0xd99b52, 0.72, 9, true, false);
-
-    // Two long refectory dining tables
-    [14.0, 18.6].forEach(function (tx) {
-      addWall(tx, 0, 1.6, 1.6, 0.78, 6.2, matDarkWood, true, false);
-      // Tin plates
-      [-1.8, -0.4, 1.1, 2.3].forEach(function (pz) {
-        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.03, 12), matIron);
-        plate.position.set(tx + (Math.random() - 0.5) * 0.4, 0.8, 1.6 + pz);
-        scene.add(plate);
-      });
-    });
-
-    // Overturned chair for environmental storytelling
-    const ovChair = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.55), matDarkWood);
-    ovChair.position.set(16.2, 0.3, 4.6);
-    ovChair.rotation.set(1.2, 0.4, 0.6);
-    scene.add(ovChair);
-
-    // Serving counter along east wall
-    addWall(21.6, 0, -2.5, 1.1, 0.96, 4.6, matConcrete, true);
-
-    // Stopped Wall Clock showing 04:19 (SAFE COMBINATION CLUE!)
-    const clockMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.75, 0.75, 0.12, 24),
-      new THREE.MeshStandardMaterial({ map: textures.clockFace, roughness: 0.45 })
-    );
-    clockMesh.rotation.x = Math.PI / 2;
-    clockMesh.position.set(16.2, 2.35, -5.72);
-    scene.add(clockMesh);
-    const clockGlow = new THREE.PointLight(0xffd9a0, 0.65, 6, 2);
-    clockGlow.position.set(16.2, 2.4, -4.7);
-    scene.add(clockGlow);
-
-    // Collectibles: Fuse II, Incident Clock Note, Tape #2, Battery
-    addPickupItem("fuse_2", 21.6, 1.06, -1.5, 0xd9d2c0, "fuse");
-    addPickupDocument("doc_clock_note", 14.0, 0.8, -0.5, 0.12);
-    addPickupTape("tape_nurse", 21.6, 1.04, -3.5, -0.1);
-    addPickupItem("battery", 18.6, 0.88, 3.8, 0xd49b2f, "battery");
-    addCeilingLight(16.2, 3.8, 1.6, 0xffc97d, 1.0, 14, true, false);
-
-    // ══════════════════════════════════════════════════════════════
-    // ZONE 6: DIRECTOR'S OFFICE (X:-6..6, Z:-18..-6, Y:0..4.0)
-    // ══════════════════════════════════════════════════════════════
-    const offFloor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), matDarkWood);
-    offFloor.rotation.x = -Math.PI / 2;
-    offFloor.position.set(0, 0.01, -12);
-    offFloor.receiveShadow = true;
-    scene.add(offFloor);
-    const offCeil = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), matCeiling);
-    offCeil.rotation.x = Math.PI / 2;
-    offCeil.position.set(0, 4.0, -12);
-    scene.add(offCeil);
-
-    // Perimeter walls (west at X=-6 cleanly clears stairwell right wall X=-6.2!)
-    addWall(-6, 0, -12, 0.35, 4.0, 12.2, matWallOff, true);
-    addWall(6, 0, -12, 0.35, 4.0, 12.2, matWallOff, true);
-    addWall(0, 0, -18, 12.2, 4.0, 0.4, matWallOff, true);
-
-    // Mahogany executive desk
-    addWall(0, 0, -13.5, 3.2, 0.86, 1.35, matDarkWood, true, false);
-    // Tall Bookshelf
-    addWall(-4.9, 0, -14.8, 1.2, 2.9, 3.4, matDarkWood, true, false);
-
-    // Faded 1998 Carter Family portrait on north wall
-    const portrait = new THREE.Mesh(
-      new THREE.BoxGeometry(1.15, 1.45, 0.08),
-      new THREE.MeshStandardMaterial({ map: textures.portrait, roughness: 0.72 })
-    );
-    portrait.position.set(0, 2.15, -17.75);
-    scene.add(portrait);
-
-    // Interactive Wall Safe (Keypad Lock: Code 0419 -> grants Basement Key + Confession!)
-    const safeGroup = new THREE.Group();
-    safeGroup.position.set(3.8, 1.25, -17.3);
-    const safeBody = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 0.85), matIron);
-    const safePad = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.36, 0.06),
-      new THREE.MeshStandardMaterial({ color: 0x2c3f3d, emissive: 0x16423d, emissiveIntensity: 0.75, roughness: 0.3 })
-    );
-    safePad.position.set(0.28, 0.08, 0.44);
-    const safeWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 12), matBrass);
-    safeWheel.rotation.x = Math.PI / 2;
-    safeWheel.position.set(-0.18, 0, 0.45);
-    safeGroup.add(safeBody, safePad, safeWheel);
-    scene.add(safeGroup);
-    addCollider(3.15, 4.45, -17.8, -16.8, 0, 2.0);
-    const safeHit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.35, 1.1), new THREE.MeshBasicMaterial({ visible: false }));
-    safeHit.position.set(3.8, 1.25, -17.15);
-    safeHit.userData.interact = { type: "safe", label: "Director's Wall Safe (Code)" };
-    scene.add(safeHit);
-    interactables.push(safeHit);
-
-    // Collectibles on Director's desk & side cabinet (Archive Key!)
-    addPickupDocument("doc_project_memo", -0.5, 0.88, -13.5, 0.18);
-    addPickupTape("tape_director", 0.7, 0.92, -13.4, -0.2);
-    addWall(-4.2, 0, -9.5, 0.9, 0.82, 0.9, matDarkWood, true);
-    addPickupItem("key_archive", -4.2, 0.92, -9.5, 0x9aa6b2, "key");
-    addPickupItem("battery", 4.6, 0.15, -8.5, 0xd49b2f, "battery");
-    addCeilingLight(0, 4.0, -12.5, 0xffaa60, 0.95, 12, false, false);
-
-    // ══════════════════════════════════════════════════════════════
-    // ZONE 7: UNDERGROUND BASEMENT + STAIRWELL (Y: 0 -> -3.8)
-    // ══════════════════════════════════════════════════════════════
-    // Sloped concrete ramp from Z=-6 (Y=0) to Z=-16 (Y=-3.8) along X:[-9.2, -6.2]
-    const rampLen = Math.hypot(10, 3.8);
-    const rampSlope = Math.atan2(3.8, 10);
-    const ramp = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, rampLen), matConcrete);
-    ramp.position.set(-7.7, -1.9 - 0.12, -11);
-    ramp.rotation.x = -rampSlope;
-    ramp.receiveShadow = true;
-    scene.add(ramp);
-
-    // Stairwell walls & sloped ceiling
-    addWall(-9.3, -4.0, -11, 0.35, 8.0, 10.4, matConcrete, true);
-    addWall(-6.15, -4.0, -11, 0.28, 8.0, 10.4, matConcrete, true);
-    const stairCeil = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.25, rampLen), matCeiling);
-    stairCeil.position.set(-7.7, 1.55, -11);
-    stairCeil.rotation.x = -rampSlope;
-    scene.add(stairCeil);
-
-    // Visual stair treads along ramp for tactile depth
-    for (let i = 0; i < 16; i++) {
-      const f = i / 16;
-      const step = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.24, 0.62), matConcrete);
-      step.position.set(-7.7, -0.12 - f * 3.8, -6.3 - f * 9.6);
-      scene.add(step);
+    // Outer mountain guardrails
+    addCollider(-10, -9, 44, 62, 0, 4);
+    addCollider(9, 10, 44, 62, 0, 4);
+    addCollider(-10, 10, 61, 62, 0, 4);
+    for (let rz = 46; rz <= 60; rz += 3.5) {
+      addPineTree(-8.2, rz, 1.15);
+      addPineTree(8.2, rz, 1.2);
     }
 
-    // Main Basement Hall (X:-18..6, Z:-30..-16, Y:-3.8..0.0)
-    const BY = -3.8;
-    const baseFloor = new THREE.Mesh(new THREE.PlaneGeometry(24, 14), matConcrete);
-    baseFloor.rotation.x = -Math.PI / 2;
-    baseFloor.position.set(-6, BY + 0.01, -23);
-    baseFloor.receiveShadow = true;
-    scene.add(baseFloor);
-    const baseCeil = new THREE.Mesh(new THREE.PlaneGeometry(24, 14), matCeiling);
-    baseCeil.rotation.x = Math.PI / 2;
-    baseCeil.position.set(-6, -0.18, -23);
-    scene.add(baseCeil);
-
-    // Basement outer walls
-    addWall(-18, BY, -23, 0.4, 3.8, 14.2, matConcrete, true);
-    addWall(6, BY, -23, 0.4, 3.8, 14.2, matConcrete, true);
-    // South wall of basement with stairwell opening X:[-9.2, -6.2]
-    addWall(-13.6, BY, -16, 8.8, 3.8, 0.4, matConcrete, true);
-    addWall(-0.1, BY, -16, 12.2, 3.8, 0.4, matConcrete, true);
-    // North wall of basement with Lab steel door gap X:[-7.2, -4.8] (center -6.0, w=2.4)
-    addWall(-12.6, BY, -30, 10.8, 3.8, 0.4, matConcrete, true);
-    addWall(0.6, BY, -30, 11.2, 3.8, 0.4, matConcrete, true);
-    addWall(-6.0, BY + 2.7, -30, 2.6, 1.1, 0.4, matConcrete, false);
-
-    // Heavy Secret Laboratory Steel Door (unlocked by Fuse Box power!)
-    const labDoor = addDoor("lab", -6.0, BY, -30, 2.2, 2.7, "z", matDoorSteel, null, "Secret Laboratory (Powered Lock)", Math.PI * 0.56);
-    labDoor.unlocked = false;
-    labDoor.requiresPower = true;
-
-    // Support pillars & rusted overhead pipes
-    [[-12, -23], [0, -23]].forEach(function (p) {
-      addWall(p[0], BY, p[1], 0.85, 3.7, 0.85, matConcrete, true);
+    // Adam's Stalled Car (Interior & Exterior at (0, 0, 54))
+    carGroup = new THREE.Group();
+    carGroup.position.set(0, 0, 54);
+    const paint = new THREE.MeshStandardMaterial({ color: 0x1a2228, roughness: 0.36, metalness: 0.72 });
+    const dashMat = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.8 });
+    // Hood & trunk
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.52, 1.65), paint);
+    hood.position.set(0, 0.62, -1.65);
+    const trunk = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.58, 1.05), paint);
+    trunk.position.set(0, 0.65, 1.55);
+    const floorPan = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.16, 2.35), dashMat);
+    floorPan.position.set(0, 0.36, 0.0);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.1, 2.1), paint);
+    roof.position.set(0, 1.88, 0.05);
+    // Windshield pillars
+    [-0.94, 0.94].forEach(function (px) {
+      const aP = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.05, 0.12), paint);
+      aP.position.set(px, 1.38, -0.82); aP.rotation.x = 0.25;
+      const bP = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.15, 0.12), paint);
+      bP.position.set(px, 1.34, 0.98);
+      carGroup.add(aP, bP);
     });
-    const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 22, 10), matMetalRust);
-    pipe1.rotation.z = Math.PI / 2;
-    pipe1.position.set(-6, -0.55, -20.5);
-    scene.add(pipe1);
-    const pipe2 = pipe1.clone(); pipe2.position.z = -25.8; scene.add(pipe2);
+    // Dashboard & steering wheel
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.42, 0.55), dashMat);
+    dash.position.set(0, 0.92, -0.78);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.025, 8, 16), matIron);
+    wheel.position.set(-0.38, 1.12, -0.48);
+    // Glowing phone sitting on dashboard showing Youssef's SMS!
+    const phoneBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.24), matIron);
+    phoneBody.position.set(0.28, 1.16, -0.72);
+    const phoneScr = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.12, 0.2),
+      new THREE.MeshBasicMaterial({ map: tex.phoneScreen })
+    );
+    phoneScr.rotation.x = -Math.PI / 2;
+    phoneScr.position.set(0.28, 1.175, -0.72);
+    const phoneGlow = new THREE.PointLight(0x6fa8dc, 0.45, 2.2, 2);
+    phoneGlow.position.set(0.28, 1.35, -0.68);
+    // Wheels
+    const whGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 14);
+    whGeo.rotateZ(Math.PI / 2);
+    [[-1.02, -1.45], [1.02, -1.45], [-1.02, 1.3], [1.02, 1.3]].forEach(function (wp) {
+      const w = new THREE.Mesh(whGeo, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.92 }));
+      w.position.set(wp[0], 0.36, wp[1]); carGroup.add(w);
+    });
+    // Headlights & red taillights
+    const hlMat = new THREE.MeshBasicMaterial({ color: 0xffeec2 });
+    [-0.72, 0.72].forEach(function (hx) {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), hlMat);
+      hl.position.set(hx, 0.65, -2.49); carGroup.add(hl);
+    });
+    const headBeam = new THREE.SpotLight(0xffe6b2, 2.6, 26, Math.PI / 4.2, 0.55, 1.4);
+    headBeam.position.set(0, 0.9, -2.4);
+    headBeam.target.position.set(0, 0.1, -18);
+    carGroup.add(headBeam, headBeam.target);
+    const tailGlow = new THREE.PointLight(0xa62020, 0.65, 5.5, 2);
+    tailGlow.position.set(0, 0.85, 2.35);
+    carGroup.add(tailGlow);
 
-    // Glossy damp water puddles
-    [[-5, -21], [-12, -26], [1, -24]].forEach(function (p) {
-      const pud = new THREE.Mesh(new THREE.CircleGeometry(1.6, 16), matPuddle);
-      pud.rotation.x = -Math.PI / 2;
-      pud.position.set(p[0], BY + 0.025, p[1]);
-      scene.add(pud);
+    carGroup.add(hood, trunk, floorPan, roof, dash, wheel, phoneBody, phoneScr, phoneGlow);
+    scene.add(carGroup);
+
+    // Phone & Exit Car interactables
+    const phoneHit = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), new THREE.MeshBasicMaterial({ visible: false }));
+    phoneHit.position.set(0.28, 1.24, 53.28);
+    phoneHit.userData.interact = { type: "phone", label: "قراءة رسالة الهاتف (يوسف)" };
+    scene.add(phoneHit);
+    interactables.push(phoneHit);
+
+    const exitCarHit = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.1, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
+    exitCarHit.position.set(-0.98, 1.25, 53.9);
+    exitCarHit.userData.interact = { type: "exit_car", label: "الخروج من السيارة" };
+    scene.add(exitCarHit);
+    interactables.push(exitCarHit);
+
+    // Village Gate at Z = 44
+    addWall(-13, 0, 44, 20, 2.1, 0.6, matPlasterVillage, true, true);
+    addWall(13, 0, 44, 20, 2.1, 0.6, matPlasterVillage, true, true);
+    addWall(-3.2, 0, 44, 1.0, 3.8, 1.0, matPlasterVillage, true, true);
+    addWall(3.2, 0, 44, 1.0, 3.8, 1.0, matPlasterVillage, true, true);
+    const gateArch = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.45, 0.75), matIron);
+    gateArch.position.set(0, 3.7, 44); scene.add(gateArch);
+    addSign(tex.signVillage, 0, 4.45, 44.2, 4.2, 1.4, 0);
+
+    // ══════════════════════════════════════════════════════════════
+    // ZONE 2: قرية وادي الظلال المهجورة (X:-24..24, Z:8..44)
+    // ══════════════════════════════════════════════════════════════
+    // Perimeter walls behind cottages
+    addCollider(-24.5, -23.5, 8, 44, 0, 5);
+    addCollider(23.5, 24.5, 8, 44, 0, 5);
+
+    // Streetlamps & puddles in village square
+    addStreetLamp(3.8, 38, true);
+    addStreetLamp(-4.2, 29, true);
+    addStreetLamp(4.2, 19, true);
+    [[-2, 31], [3, 24], [-4, 41], [0, 14]].forEach(function (p) {
+      const pud = new THREE.Mesh(new THREE.CircleGeometry(1.7, 16), matPuddle);
+      pud.rotation.x = -Math.PI / 2; pud.position.set(p[0], 0.015, p[1]); scene.add(pud);
     });
 
-    // Storage crates in west corner (holds Fuse III!)
-    addWall(-16.2, BY, -27.5, 1.5, 1.15, 1.5, matDarkWood, true);
-    addWall(-16.0, BY, -25.6, 1.2, 0.85, 1.2, matDarkWood, true);
-    addPickupItem("fuse_3", -16.2, BY + 1.24, -27.5, 0xd9d2c0, "fuse");
-    addPickupDocument("doc_maintenance", 4.6, BY + 1.12, -21.2, 1.2);
-    addWall(4.8, BY, -21.2, 0.9, 1.05, 1.1, matMetalRust, true);
-    addPickupItem("battery", -11.8, BY + 0.15, -19.2, 0xd49b2f, "battery");
+    // Central Moroccan stone well / fountain
+    const wellBase = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.95, 14), matPlasterMosque);
+    wellBase.position.set(0, 0.475, 26); scene.add(wellBase);
+    addCollider(-1.45, 1.45, 24.55, 27.45, 0, 1.5);
+    addPickupDocument("doc_village_notice", 0, 1.0, 26.8, 0.15);
 
-    // Interactive Fuse Box Breaker Panel (East Wall X=5.55, Z=-23.5)
-    const fbGroup = new THREE.Group();
-    fbGroup.position.set(5.55, BY + 1.55, -23.5);
-    const fbBox = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.35, 1.15), matIron);
-    fbGroup.add(fbBox);
-    fuseSlotMeshes = [];
-    for (let i = 0; i < 3; i++) {
-      const ind = new THREE.Mesh(
-        new THREE.BoxGeometry(0.08, 0.12, 0.18),
-        new THREE.MeshBasicMaterial({ color: 0x8a1c1c })
-      );
-      ind.position.set(-0.24, 0.3, -0.3 + i * 0.3);
-      fbGroup.add(ind);
-      fuseSlotMeshes.push(ind);
+    // Closed Shop (دكان مغلق) — West-South of Square (holds key_house17!)
+    addWall(-12.5, 0, 33, 6.2, 3.8, 5.4, matPlasterVillage, true, true);
+    addSign(tex.signShop, -9.3, 3.1, 33, 2.8, 0.95, Math.PI / 2);
+    // Wooden counter outside shop
+    addWall(-8.6, 0, 33, 1.1, 0.9, 2.8, matDarkWood, true);
+    addPickupItem("key_house17", -8.6, 0.98, 33.4, 0xd4a948, "key");
+    addPickupItem("battery", -8.6, 0.98, 32.1, 0xd49b2f, "battery");
+
+    // Abandoned School (المدرسة المهجورة) — East-South of Square
+    addWall(12.5, 0, 33, 6.8, 4.2, 5.8, matPlasterSchool, true, true);
+    addSign(tex.signSchool, 9.0, 3.3, 33, 3.1, 1.0, -Math.PI / 2);
+    addWall(8.4, 0, 33, 1.1, 0.55, 2.5, matDarkWood, true);
+    addPickupDocument("doc_school_note", 8.4, 0.62, 33.2, -0.2);
+
+    // Village Mosque (مسجد وادي الظلال) — North-West of Square (dome + minaret!)
+    const mosque = new THREE.Group();
+    mosque.position.set(-7.5, 0, 12.2);
+    const mBody = new THREE.Mesh(new THREE.BoxGeometry(7.6, 4.4, 6.2), matPlasterMosque);
+    mBody.position.y = 2.2;
+    const mDome = new THREE.Mesh(new THREE.SphereGeometry(2.4, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), matPlasterMosque);
+    mDome.position.set(0, 4.4, 0);
+    const minaret = new THREE.Mesh(new THREE.BoxGeometry(1.7, 11.2, 1.7), matPlasterMosque);
+    minaret.position.set(3.2, 5.6, 2.4);
+    const minTop = new THREE.Mesh(new THREE.SphereGeometry(0.65, 12, 10), matBrass);
+    minTop.position.set(3.2, 11.7, 2.4);
+    mosque.add(mBody, mDome, minaret, minTop);
+    scene.add(mosque);
+    addCollider(-11.4, -3.6, 9.0, 15.4, 0, 5);
+    addSign(tex.signMosque, -6.2, 3.3, 15.45, 3.2, 1.0, 0);
+    // Stopped village square clock at 03:17!
+    const villageClock = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.14, 24), new THREE.MeshStandardMaterial({ map: tex.clock0317, roughness: 0.45 }));
+    villageClock.rotation.x = Math.PI / 2;
+    villageClock.position.set(-4.3, 6.4, 15.48);
+    scene.add(villageClock);
+    // Family photo Evidence 2 near Mosque steps!
+    addWall(-6.5, 0, 16.5, 1.8, 0.42, 1.0, matConcrete, true);
+    addPickupDocument("doc_family_photo", -6.5, 0.5, 16.5, 0.1);
+
+    // North barrier wall separating Village from Black Forest (gate gap X: -1.3..1.3 at Z=8)
+    addWall(-13.2, 0, 8, 22.8, 3.2, 0.5, matPlasterVillage, true, true);
+    addWall(13.2, 0, 8, 22.8, 3.2, 0.5, matPlasterVillage, true, true);
+    addWall(0, 2.8, 8, 3.0, 0.9, 0.5, matPlasterVillage, false);
+    addDoor("forest_gate", 0, 0, 8, 2.6, 2.8, "z", matDoorSteel, "key_forest_gate", "بوابة الغابة السوداء", Math.PI * 0.55);
+    addSign(tex.signForest, 0, 3.9, 8.35, 3.4, 1.05, 0);
+
+    // ══════════════════════════════════════════════════════════════
+    // ZONE 3: المنزل رقم 17 (X:-27..-11, Z:11..25, Y:0)
+    // ══════════════════════════════════════════════════════════════
+    const hFloor = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), matWoodFloor);
+    hFloor.rotation.x = -Math.PI / 2; hFloor.position.set(-19, 0.015, 18); hFloor.receiveShadow = true; scene.add(hFloor);
+    const hCeil = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), matCeilingDark);
+    hCeil.rotation.x = Math.PI / 2; hCeil.position.set(-19, 3.8, 18); scene.add(hCeil);
+
+    // Exterior & east entrance wall (door gap Z:[17.0..19.0])
+    addWall(-19, 0, 11, 16.2, 3.8, 0.4, matWallH17, true, true);
+    addWall(-19, 0, 25, 16.2, 3.8, 0.4, matWallH17, true, true);
+    addWall(-27, 0, 18, 0.4, 3.8, 14.2, matWallH17, true, true);
+    addWall(-11, 0, 14.0, 0.4, 3.8, 6.0, matPlasterVillage, true, true);
+    addWall(-11, 0, 22.0, 0.4, 3.8, 6.0, matPlasterVillage, true, true);
+    addWall(-11, 2.7, 18.0, 0.4, 1.1, 2.2, matPlasterVillage, false);
+    addDoor("house17", -11, 0, 18, 2.0, 2.7, "x", matDoorWood, "key_house17", "باب المنزل رقم 17", -Math.PI * 0.56);
+    addSign(tex.signHouse17, -10.72, 3.25, 18, 2.8, 0.9, Math.PI / 2);
+
+    // Inner dividing wall to Locked Family Room (X = -20, door gap Z:[17.1..18.9])
+    addWall(-20, 0, 14.0, 0.35, 3.8, 6.2, matWallH17, true);
+    addWall(-20, 0, 22.0, 0.35, 3.8, 6.2, matWallH17, true);
+    addWall(-20, 2.65, 18.0, 0.35, 1.15, 2.0, matWallH17, false);
+    addDoor("family_room", -20, 0, 18, 1.8, 2.65, "x", matDoorWood, "key_family_room", "الغرفة المغلقة", -Math.PI * 0.56);
+
+    // Warm golden peeling corridor lighting (image_57f5cf00.png atmosphere!)
+    addLightFixture(-14.5, 3.8, 18, 0xffaa52, 1.35, 15, { flicker: true });
+    addLightFixture(-23.5, 3.8, 18, 0xff9a44, 0.95, 12, { flicker: true });
+
+    // Father's Study Desk + Interactive Drawer (holds key_family_room!)
+    addWall(-15.5, 0, 12.8, 2.8, 0.86, 1.1, matDarkWood, true);
+    addPickupDocument("doc_father_diary", -15.8, 0.92, 12.8, 0.14);
+    addPickupTape("tape_father_h17", -14.8, 0.94, 12.75, -0.2);
+    addInteractiveDrawer("drawer_father", -17.5, 0, 12.8, "key_family_room", "فتح درج مكتب الأب");
+
+    // Table with Village Map
+    addWall(-15.5, 0, 23.0, 2.2, 0.78, 1.2, matDarkWood, true);
+    addPickupDocument("doc_map_note", -15.5, 0.84, 23.0, -0.15);
+
+    // House 17 clock frozen at 03:17
+    const hClock = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 20), new THREE.MeshStandardMaterial({ map: tex.clock0317, roughness: 0.45 }));
+    hClock.rotation.x = Math.PI / 2; hClock.position.set(-15.5, 2.4, 11.28); scene.add(hClock);
+
+    // Locked back room: bed, family portrait, Youssef's letter, Hospital key, battery
+    const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.45, 1.4), matDarkWood);
+    bedFrame.position.set(-24.8, 0.225, 13.5); scene.add(bedFrame);
+    const mattress = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.2, 1.28), matMattress);
+    mattress.position.set(-24.8, 0.55, 13.5); scene.add(mattress);
+    addCollider(-26.2, -23.4, 12.7, 14.3, 0, 1.2);
+    const hPortrait = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.3, 0.06), new THREE.MeshStandardMaterial({ map: tex.familyPhoto, roughness: 0.75 }));
+    hPortrait.position.set(-26.72, 2.1, 18); hPortrait.rotation.y = Math.PI / 2; scene.add(hPortrait);
+    addWall(-24.2, 0, 22.8, 1.8, 0.82, 1.0, matDarkWood, true);
+    addPickupDocument("doc_youssef_letter", -24.4, 0.88, 22.8, 0.2);
+    addPickupItem("key_hospital", -23.6, 0.94, 22.8, 0x9aa8b2, "key");
+    addPickupItem("battery", -24.8, 0.7, 13.5, 0xd49b2f, "battery");
+
+    // ══════════════════════════════════════════════════════════════
+    // ZONE 4: المستشفى المهجور (X:11..27, Z:11..27, Y:0)
+    // ══════════════════════════════════════════════════════════════
+    const hsFloor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), matHospTile);
+    hsFloor.rotation.x = -Math.PI / 2; hsFloor.position.set(19, 0.015, 19); hsFloor.receiveShadow = true; scene.add(hsFloor);
+    const hsCeil = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), matCeilingHosp);
+    hsCeil.rotation.x = Math.PI / 2; hsCeil.position.set(19, 3.8, 19); scene.add(hsCeil);
+
+    addWall(19, 0, 11, 16.2, 3.8, 0.4, matWallHosp, true, true);
+    addWall(19, 0, 27, 16.2, 3.8, 0.4, matWallHosp, true, true);
+    addWall(27, 0, 19, 0.4, 3.8, 16.2, matWallHosp, true, true);
+    addWall(11, 0, 14.0, 0.4, 3.8, 6.0, matPlasterSchool, true, true);
+    addWall(11, 0, 23.0, 0.4, 3.8, 8.0, matPlasterSchool, true, true);
+    addWall(11, 2.7, 18.0, 0.4, 1.1, 2.2, matPlasterSchool, false);
+    addDoor("hospital", 11, 0, 18, 2.0, 2.7, "x", matDoorSteel, "key_hospital", "باب المستشفى المهجور", Math.PI * 0.56);
+    addSign(tex.signHospital, 10.72, 3.25, 18, 3.0, 0.95, -Math.PI / 2);
+
+    // North Quarantine Room inside Hospital (keypad door: code 0317!)
+    addWall(19, 0, 16.5, 4.2, 3.8, 0.3, matWallHosp, true); // divider west
+    addWall(24.5, 0, 16.5, 5.2, 3.8, 0.3, matWallHosp, true); // divider east
+    addWall(21.4, 2.65, 16.5, 2.0, 1.15, 0.3, matWallHosp, false);
+    addDoor("hosp_quarantine", 21.4, 0, 16.5, 1.8, 2.65, "z", matDoorSteel, null, "غرفة الحجر (شيفرة 0317)", Math.PI * 0.56, { keypad: true });
+
+    // Iconic abandoned wheelchair in cyan-lit corridor (image_cf4172f3.png!)
+    addWheelchair(15.2, 0, 20.6, 0.55);
+
+    // Patient Beds
+    [[16.2, 24.4], [22.4, 24.4]].forEach(function (bp) {
+      const bf = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.48, 1.2), matIron);
+      bf.position.set(bp[0], 0.24, bp[1]); scene.add(bf);
+      const mt = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.16, 1.1), matBlanket);
+      mt.position.set(bp[0], 0.56, bp[1]); scene.add(mt);
+      addCollider(bp[0] - 1.35, bp[0] + 1.35, bp[1] - 0.65, bp[1] + 0.65, 0, 1.2);
+    });
+
+    // Collectibles in Hospital patient wing
+    addPickupItem("fuse_h1", 16.2, 0.72, 24.4, 0xd9d2c0, "fuse");
+    addPickupTape("tape_samer_hosp", 22.4, 0.7, 24.4, 0.25);
+
+    // Quarantine room items: Dr. Samer's Report, Fuse 2, Forest Gate Key!
+    addWall(23.5, 0, 12.6, 2.2, 0.85, 1.0, matIron, true);
+    addPickupDocument("doc_samer_report", 23.0, 0.92, 12.6, 0.1);
+    addPickupItem("fuse_h2", 24.2, 0.96, 12.6, 0xd9d2c0, "fuse");
+    addPickupItem("key_forest_gate", 20.2, 0.96, 12.6, 0x9aa6b2, "key");
+    addWall(20.2, 0, 12.6, 1.0, 0.84, 0.9, matIron, true);
+
+    // Hospital Electrical Breaker Box (east wall)
+    const hbp = new THREE.Group();
+    hbp.position.set(26.6, 1.55, 20.5);
+    hbp.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.3, 1.1), matIron));
+    hospFuseIndicators = [];
+    for (let i = 0; i < 2; i++) {
+      const ind = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.2), new THREE.MeshBasicMaterial({ color: 0x9c1e1e }));
+      ind.position.set(-0.22, 0.28, -0.2 + i * 0.4);
+      hbp.add(ind); hospFuseIndicators.push(ind);
     }
-    fuseBoxLever = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.08), matBrass);
-    fuseBoxLever.position.set(-0.26, -0.18, 0);
-    fuseBoxLever.rotation.z = 0.55;
-    fbGroup.add(fuseBoxLever);
-    scene.add(fbGroup);
+    hospBreakerLever = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.08), matBrass);
+    hospBreakerLever.position.set(-0.24, -0.18, 0); hospBreakerLever.rotation.z = 0.55;
+    hbp.add(hospBreakerLever);
+    scene.add(hbp);
+    const hbpHit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 1.3), new THREE.MeshBasicMaterial({ visible: false }));
+    hbpHit.position.set(26.2, 1.5, 20.5);
+    hbpHit.userData.interact = { type: "hospital_power", label: "لوحة كهرباء المستشفى (0/2)" };
+    scene.add(hbpHit); interactables.push(hbpHit);
 
-    const fbHit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 1.4), new THREE.MeshBasicMaterial({ visible: false }));
-    fbHit.position.set(5.3, BY + 1.5, -23.5);
-    fbHit.userData.interact = { type: "fusebox", label: "Breaker Fuse Box (0/3)" };
-    scene.add(fbHit);
-    interactables.push(fbHit);
-
-    // Emergency crimson-amber basement bulbs
-    addCeilingLight(-7.7, -0.45, -18.5, 0xff7548, 0.85, 12, true, false);
-    addCeilingLight(2.0, -0.45, -23.5, 0xffaa55, 0.9, 13, false, false);
-    addCeilingLight(-13.5, -0.45, -25.8, 0xc93b3b, 0.75, 12, true, false);
+    // Eerie Hospital cyan-teal flickering fluorescent lights
+    addLightFixture(17.5, 3.74, 19.0, 0x76e0d2, 0.95, 16, { fluorescent: true, flicker: true, group: "hospital" });
+    addLightFixture(22.5, 3.74, 13.8, 0x62cfc2, 0.48, 12, { fluorescent: true, flicker: false, group: "hospital" });
 
     // ══════════════════════════════════════════════════════════════
-    // ZONE 8: SECRET LABORATORY (X:-15..3, Z:-46..-30, Y:-3.8..-0.2)
+    // ZONE 5: الغابة السوداء (X:-22..22, Z:-24..8, Y:0)
     // ══════════════════════════════════════════════════════════════
-    const labFloor = new THREE.Mesh(new THREE.PlaneGeometry(18, 16), matLabTile);
-    labFloor.rotation.x = -Math.PI / 2;
-    labFloor.position.set(-6, BY + 0.01, -38);
-    labFloor.receiveShadow = true;
-    scene.add(labFloor);
-    const labCeil = new THREE.Mesh(new THREE.PlaneGeometry(18, 16), matCeiling);
-    labCeil.rotation.x = Math.PI / 2;
-    labCeil.position.set(-6, -0.18, -38);
-    scene.add(labCeil);
+    const forestFloor = new THREE.Mesh(new THREE.PlaneGeometry(52, 36), matForestFloor);
+    forestFloor.rotation.x = -Math.PI / 2; forestFloor.position.set(0, 0.008, -8); forestFloor.receiveShadow = true; scene.add(forestFloor);
 
-    addWall(-15, BY, -38, 0.4, 3.8, 16.2, matConcrete, true);
-    addWall(3, BY, -38, 0.4, 3.8, 16.2, matConcrete, true);
-    addWall(-6, BY, -46, 18.2, 3.8, 0.4, matConcrete, true);
+    // Outer forest natural bounds
+    addCollider(-21.5, -20.5, -24, 8, 0, 5);
+    addCollider(20.5, 21.5, -24, 8, 0, 5);
 
-    // Observation Glass Wall across Z=-39.5 (separates containment tanks visually!)
-    addWall(-13.2, BY, -39.5, 3.6, 3.8, 0.25, matConcrete, true);
-    addWall(1.2, BY, -39.5, 3.6, 3.8, 0.25, matConcrete, true);
-    addWall(-6, BY, -39.5, 10.8, 0.95, 0.25, matConcrete, true);
-    addWall(-6, BY + 3.0, -39.5, 10.8, 0.8, 0.25, matConcrete, false);
-    const obsGlass = new THREE.Mesh(new THREE.BoxGeometry(10.8, 2.05, 0.08), matGlass);
-    obsGlass.position.set(-6, BY + 1.98, -39.5);
-    scene.add(obsGlass);
-    addCollider(-11.4, -0.6, -39.75, -39.25, BY, BY + 3.8);
+    // Pine forest grove with glowing carved markers guiding to Bunker!
+    const treeData = [
+      [-5.2, 3.5, 1.2, true, 0.3], [5.8, 2.5, 1.3, false, 0],
+      [-7.8, -1.5, 1.4, false, 0], [4.2, -3.5, 1.25, true, -0.3],
+      [-5.5, -8.5, 1.35, true, 0.2], [7.2, -9.5, 1.15, false, 0],
+      [3.8, -14.5, 1.3, true, -0.2], [-6.8, -15.5, 1.2, false, 0],
+      [-4.2, -20.0, 1.25, true, 0.1], [5.2, -20.5, 1.3, false, 0],
+      [-12, 4, 1.4, false, 0], [-14, -4, 1.3, false, 0], [-13, -12, 1.4, false, 0], [-12, -20, 1.2, false, 0],
+      [12, 3, 1.3, false, 0], [14, -5, 1.4, false, 0], [13, -13, 1.25, false, 0], [12, -20, 1.35, false, 0],
+      [-17, -1, 1.5, false, 0], [17, -8, 1.45, false, 0]
+    ];
+    treeData.forEach(function (t) { addPineTree(t[0], t[1], t[2], t[3], t[4]); });
 
-    // Three tall containment tanks behind the glass (00, 01, 04)
-    [-9.6, -6.0, -2.4].forEach(function (tx, idx) {
+    addPickupItem("battery", 2.2, 0.18, -6.5, 0xd49b2f, "battery");
+
+    // Concrete underground Bunker entrance at north edge of Forest (Z = -24)
+    addWall(-11, 0, -24, 17.6, 3.8, 0.6, matConcrete, true, true);
+    addWall(11, 0, -24, 17.6, 3.8, 0.6, matConcrete, true, true);
+    addWall(0, 2.8, -24, 4.8, 1.4, 0.6, matConcrete, false);
+    addSign(tex.signLab, 0, 3.55, -23.62, 3.6, 1.0, 0);
+    addDoor("lab_entry", 0, 0, -24, 2.8, 2.8, "z", matDoorSteel, null, "مدخل المختبر السري (تحت الأرض)", Math.PI * 0.56);
+    addLightFixture(0, 3.2, -22.2, 0x56c7b8, 1.15, 12, { flicker: true });
+
+    // ══════════════════════════════════════════════════════════════
+    // ZONE 6: المختبر السري + درج الهبوط (Y: 0 -> -4.0)
+    // ══════════════════════════════════════════════════════════════
+    const BY = -4.0;
+    const rampLen = Math.hypot(8, 4.0);
+    const rampSlope = Math.atan2(4.0, 8.0);
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.25, rampLen), matConcrete);
+    ramp.position.set(0, -2.0 - 0.12, -28);
+    ramp.rotation.x = -rampSlope; ramp.receiveShadow = true; scene.add(ramp);
+    addWall(-2.15, -4.2, -28, 0.35, 8.2, 8.4, matConcrete, true);
+    addWall(2.15, -4.2, -28, 0.35, 8.2, 8.4, matConcrete, true);
+    for (let i = 0; i < 14; i++) {
+      const f = i / 14;
+      const st = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.24, 0.6), matConcrete);
+      st.position.set(0, -0.15 - f * 3.85, -24.2 - f * 7.6); scene.add(st);
+    }
+
+    // Lab Main Hall (X:-14..14, Z:-42..-32, Y:-4.0)
+    const labFloor = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), matLabTile);
+    labFloor.rotation.x = -Math.PI / 2; labFloor.position.set(0, BY + 0.015, -36.5); labFloor.receiveShadow = true; scene.add(labFloor);
+    const labCeil = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), matCeilingDark);
+    labCeil.rotation.x = Math.PI / 2; labCeil.position.set(0, -0.2, -36.5); scene.add(labCeil);
+    addWall(-14, BY, -36.5, 0.4, 3.8, 12.2, matConcrete, true);
+    addWall(14, BY, -36.5, 0.4, 3.8, 12.2, matConcrete, true);
+    addWall(-8, BY, -31.5, 12, 3.8, 0.4, matConcrete, true);
+    addWall(8, BY, -31.5, 12, 3.8, 0.4, matConcrete, true);
+
+    // 3 tall glass acoustic containment tanks
+    [-9.5, -5.8, 6.2].forEach(function (tx, idx) {
       const tank = new THREE.Group();
-      tank.position.set(tx, BY, -42.8);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.45, 18), matIron);
-      base.position.y = 0.225;
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.95, 0.4, 18), matIron);
-      cap.position.y = 3.15;
-      const glassCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 2.6, 18), matGlass);
-      glassCyl.position.y = 1.75;
-      const fluidColor = idx === 1 ? 0x6c1d22 : 0x1a5a52;
-      const fluidMat = new THREE.MeshStandardMaterial({
-        color: fluidColor,
-        emissive: fluidColor,
-        emissiveIntensity: idx === 1 ? 0.55 : 0.4,
-        transparent: true,
-        opacity: idx === 2 ? 0.14 : 0.52,
-        roughness: 0.2
-      });
-      const fluid = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, idx === 2 ? 0.8 : 2.35, 16), fluidMat);
-      fluid.position.y = idx === 2 ? 0.85 : 1.65;
-      labTankFluids.push({ mat: fluidMat, base: fluidMat.emissiveIntensity });
-      tank.add(base, cap, glassCyl, fluid);
-      scene.add(tank);
+      tank.position.set(tx, BY, -38.5);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.45, 18), matIron); base.position.y = 0.225;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.95, 0.4, 18), matIron); cap.position.y = 3.15;
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 2.6, 18), matGlass); cyl.position.y = 1.75;
+      const fColor = idx === 1 ? 0x7c1f24 : 0x165e54;
+      const fm = new THREE.MeshStandardMaterial({ color: fColor, emissive: fColor, emissiveIntensity: 0.48, transparent: true, opacity: 0.5, roughness: 0.2 });
+      const fluid = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 2.3, 16), fm); fluid.position.y = 1.65;
+      tankFluids.push({ mat: fm, base: 0.48 });
+      tank.add(base, cap, cyl, fluid); scene.add(tank);
+      addCollider(tx - 1.0, tx + 1.0, -39.5, -37.5, BY, BY + 3.8);
     });
 
-    // Surgical Exam Table in center of Lab (holds final Subject 04 Revelation!)
-    addWall(-6.0, BY, -35.2, 2.4, 0.88, 1.05, matIron, true);
-    const examTop = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 1.15), matLabTile);
-    examTop.position.set(-6.0, BY + 0.9, -35.2);
-    scene.add(examTop);
-    const stainDecal = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.8, 2.4),
-      new THREE.MeshBasicMaterial({ map: textures.stain, transparent: true, opacity: 0.75, depthWrite: false })
-    );
-    stainDecal.rotation.x = -Math.PI / 2;
-    stainDecal.position.set(-6.0, BY + 0.025, -35.2);
-    scene.add(stainDecal);
+    // Lab tables holding Experiment Log #07 & Youssef's Tape!
+    addWall(0, BY, -36.8, 3.4, 0.88, 1.2, matIron, true);
+    addPickupDocument("doc_lab_experiment", -0.8, BY + 0.94, -36.8, 0.14);
+    addPickupTape("tape_youssef_lab", 0.9, BY + 0.96, -36.8, -0.2);
+    addPickupItem("battery", 9.5, BY + 0.18, -34.2, 0xd49b2f, "battery");
+    addLightFixture(-4.5, -0.32, -35.8, 0x5ce0ca, 1.15, 16, { fluorescent: true, flicker: true, group: "lab" });
+    addLightFixture(5.5, -0.32, -35.8, 0x5ce0ca, 0.95, 14, { fluorescent: true, flicker: false, group: "lab" });
 
-    // Monitoring Console with CRT Waveform Screen
-    addWall(-11.8, BY, -35.5, 1.1, 1.0, 2.6, matIron, true);
-    const crt = new THREE.Mesh(
-      new THREE.BoxGeometry(0.7, 0.55, 0.8),
-      new THREE.MeshStandardMaterial({ map: textures.monitor, emissive: 0x164c3e, emissiveIntensity: 0.85, roughness: 0.28 })
-    );
-    crt.position.set(-11.75, BY + 1.32, -35.5);
-    crt.rotation.y = Math.PI / 2;
-    scene.add(crt);
-
-    // Final Documents & Tape
-    addPickupDocument("doc_subject04", -6.0, BY + 0.96, -35.2, 0.08);
-    addPickupTape("tape_final", -11.6, BY + 1.08, -34.6, 0.5);
-    addPickupItem("battery", 1.2, BY + 0.16, -33.0, 0xd49b2f, "battery");
-
-    // Emergency Exit Door (East Lab wall X=2.72, Z=-34.5) — unlocks after power + Subject 04!
-    const exitFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.75, 2.05), matDoorSteel);
-    exitFrame.position.set(2.72, BY + 1.375, -34.5);
-    scene.add(exitFrame);
-    const exitSignMat = new THREE.MeshBasicMaterial({ color: 0xb02626 });
-    const exitSign = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.9), exitSignMat);
-    exitSign.position.set(2.68, BY + 3.05, -34.5);
-    scene.add(exitSign);
-    const exitGlow = new THREE.PointLight(0xb02626, 0.8, 7.5, 2);
-    exitGlow.position.set(1.8, BY + 2.8, -34.5);
-    scene.add(exitGlow);
-    const exitHit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 2.2), new THREE.MeshBasicMaterial({ visible: false }));
-    exitHit.position.set(2.35, BY + 1.3, -34.5);
-    exitHit.userData.interact = { type: "exit", label: "Emergency Exit (Locked)" };
-    scene.add(exitHit);
-    interactables.push(exitHit);
-
-    // Lab fluorescent lights (dim until breaker power is restored!)
-    addCeilingLight(-6.0, -0.35, -34.5, 0x6ce8cf, 0.22, 16, true, true);
-    addCeilingLight(-6.0, -0.35, -42.5, 0x4dbca8, 0.2, 16, false, true);
+    // Divider wall to Surveillance & Control Room (Z = -42, open/door gap X:-1.4..1.4)
+    addWall(-7.7, BY, -42, 12.6, 3.8, 0.4, matConcrete, true);
+    addWall(7.7, BY, -42, 12.6, 3.8, 0.4, matConcrete, true);
+    addWall(0, BY + 2.8, -42, 3.2, 1.0, 0.4, matConcrete, false);
+    addDoor("control_door", 0, BY, -42, 2.8, 2.8, "z", matDoorSteel, null, "غرفة المراقبة والتحكم الرئيسية", Math.PI * 0.56);
 
     // ══════════════════════════════════════════════════════════════
-    // ATMOSPHERIC DUST MOTES (Floating inside interior & foggy air)
+    // ZONE 7 & 8: غرفة المراقبة والتحكم الرئيسية (X:-14..14, Z:-54..-42)
     // ══════════════════════════════════════════════════════════════
-    const dustCount = isSoftwareGl ? 140 : 280;
-    const dustPos = new Float32Array(dustCount * 3);
-    for (let i = 0; i < dustCount; i++) {
-      dustPos[i * 3] = (Math.random() - 0.5) * 44;
-      dustPos[i * 3 + 1] = Math.random() * 6.5 - 3.2;
-      dustPos[i * 3 + 2] = Math.random() * 88 - 44;
+    const ctrlFloor = new THREE.Mesh(new THREE.PlaneGeometry(28, 13), matLabTile);
+    ctrlFloor.rotation.x = -Math.PI / 2; ctrlFloor.position.set(0, BY + 0.015, -48.2); ctrlFloor.receiveShadow = true; scene.add(ctrlFloor);
+    const ctrlCeil = new THREE.Mesh(new THREE.PlaneGeometry(28, 13), matCeilingDark);
+    ctrlCeil.rotation.x = Math.PI / 2; ctrlCeil.position.set(0, -0.2, -48.2); scene.add(ctrlCeil);
+    addWall(-14, BY, -48.2, 0.4, 3.8, 13, matConcrete, true);
+    addWall(14, BY, -48.2, 0.4, 3.8, 13, matConcrete, true);
+    addWall(0, BY, -54.5, 28.4, 3.8, 0.4, matConcrete, true);
+
+    // Surveillance Monitor Wall on West side (shows ADAM standing outside House 17!)
+    addWall(-12.2, BY, -47.5, 1.2, 1.0, 5.2, matIron, true);
+    const survAdamScreen = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 1.45, 2.15),
+      new THREE.MeshStandardMaterial({ map: tex.survAdam, emissive: 0x165242, emissiveIntensity: 0.9, roughness: 0.25 })
+    );
+    survAdamScreen.position.set(-12.3, BY + 1.88, -47.5); scene.add(survAdamScreen);
+    const survHit = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 2.6), new THREE.MeshBasicMaterial({ visible: false }));
+    survHit.position.set(-11.4, BY + 1.6, -47.5);
+    survHit.userData.interact = { type: "document", docId: "doc_surveillance_log", label: "فحص شاشة المراقبة (كاميرا 04)" };
+    scene.add(survHit); interactables.push(survHit);
+
+    const waveScreen = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 1.05, 1.5),
+      new THREE.MeshStandardMaterial({ map: tex.monitor, emissive: 0x164a3e, emissiveIntensity: 0.78, roughness: 0.28 })
+    );
+    waveScreen.position.set(-12.3, BY + 1.68, -45.1); scene.add(waveScreen);
+
+    // Final Truth Record & Signal Tape near Main Control Console
+    addWall(4.8, BY, -47.5, 2.2, 0.9, 1.2, matIron, true);
+    addPickupDocument("doc_final_truth", 4.4, BY + 0.96, -47.5, 0.12);
+    addPickupTape("tape_final_signal", 5.3, BY + 0.96, -47.5, -0.18);
+
+    // Main Control Console (Triggers the 3 Endings choice!)
+    const consoleGrp = new THREE.Group();
+    consoleGrp.position.set(0, BY, -52.4);
+    consoleGrp.add(new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.15, 1.35), matIron));
+    const cTop = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.95, 0.12), new THREE.MeshStandardMaterial({ map: tex.monitor, emissive: 0x226658, emissiveIntensity: 0.95, roughness: 0.25 }));
+    cTop.position.set(0, 1.62, -0.2); consoleGrp.add(cTop);
+    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.52, 0.1), matBrass);
+    lever.position.set(0, 1.28, 0.35); lever.rotation.x = 0.45; consoleGrp.add(lever);
+    scene.add(consoleGrp);
+    addCollider(-2.5, 2.5, -53.2, -51.6, BY, BY + 2.0);
+    const consoleHit = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.1, 2.0), new THREE.MeshBasicMaterial({ visible: false }));
+    consoleHit.position.set(0, BY + 1.3, -51.7);
+    consoleHit.userData.interact = { type: "main_console", label: "لوحة التحكم الرئيسية — اتخاذ القرار النهائي" };
+    scene.add(consoleHit); interactables.push(consoleHit);
+
+    addLightFixture(0, -0.32, -47.5, 0x62e0cc, 1.1, 16, { fluorescent: true, flicker: true, group: "control" });
+    addLightFixture(0, -0.32, -52.0, 0xd43838, 0.9, 12, { flicker: true, group: "control" });
+
+    // ══════════════════════════════════════════════════════════════
+    // RAIN & DUST PARTICLES (Configured dynamically per graphics quality!)
+    // ══════════════════════════════════════════════════════════════
+    const maxRain = isSoftwareGl ? 320 : 950;
+    const rainPositions = new Float32Array(maxRain * 3);
+    for (let i = 0; i < maxRain; i++) {
+      rainPositions[i * 3] = (Math.random() - 0.5) * 34;
+      rainPositions[i * 3 + 1] = Math.random() * 18;
+      rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 34;
+      rainDrops.push(11 + Math.random() * 6);
+    }
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
+    const rainMat = new THREE.PointsMaterial({ color: 0x99b8cf, size: 0.11, transparent: true, opacity: 0.42, depthWrite: false });
+    const rainSystem = new THREE.Points(rainGeo, rainMat);
+    scene.add(rainSystem);
+
+    const maxDust = isSoftwareGl ? 130 : 280;
+    const dustPos = new Float32Array(maxDust * 3);
+    for (let i = 0; i < maxDust; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 52;
+      dustPos[i * 3 + 1] = Math.random() * 7.5 - 3.6;
+      dustPos[i * 3 + 2] = Math.random() * 110 - 52;
     }
     const dustGeo = new THREE.BufferGeometry();
     dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
-    const dustMat = new THREE.PointsMaterial({
-      map: textures.dust,
-      size: 0.18,
-      transparent: true,
-      opacity: 0.36,
-      depthWrite: false,
-      color: 0xc8d4d0
-    });
-    const dustPoints = new THREE.Points(dustGeo, dustMat);
-    scene.add(dustPoints);
+    const dustMat = new THREE.PointsMaterial({ map: tex.dust, size: 0.16, transparent: true, opacity: 0.34, depthWrite: false, color: 0xcbd8d6 });
+    const dustSystem = new THREE.Points(dustGeo, dustMat);
+    scene.add(dustSystem);
 
     // ══════════════════════════════════════════════════════════════
-    // HELPER API FOR GAME LOOP
+    // HELPER API
     // ══════════════════════════════════════════════════════════════
     function getFloorHeight(x, z) {
-      if (x >= -9.35 && x <= -6.05 && z <= -6.0 && z >= -16.0) {
-        const t = Math.max(0, Math.min(1, (-6.0 - z) / 10.0));
-        return -3.8 * t;
+      if (x >= -2.2 && x <= 2.2 && z <= -24.0 && z >= -32.0) {
+        const t = Math.max(0, Math.min(1, (-24.0 - z) / 8.0));
+        return -4.0 * t;
       }
-      if (z < -16.0) return -3.8;
+      if (z < -32.0) return -4.0;
       return 0.0;
     }
 
     function getZoneId(x, y, z) {
-      if (y < -2.0 || z < -16.0) {
-        return z < -30.0 ? "lab" : "basement";
+      if (y < -2.2 || z < -31.0) {
+        return z < -42.0 ? "control" : "lab";
       }
-      if (z > 16.0) return "village";
-      if (z > 10.0) return "entrance";
-      if (z < -6.0) {
-        if (x > 14.5) return "archive";
-        return "office";
-      }
-      if (x < -9.0) return "bedrooms";
-      if (x > 9.0) return "dining";
-      return "reception";
+      if (z < 8.0) return "forest";
+      if (z > 44.0) return "road";
+      if (x < -11.0 && z >= 11.0 && z <= 25.0) return "house17";
+      if (x > 11.0 && z >= 11.0 && z <= 27.0) return "hospital";
+      return "village";
     }
 
-    function setExitUnlocked(on) {
-      exitSignMat.color.setHex(on ? 0x39e6a8 : 0xb02626);
-      exitGlow.color.setHex(on ? 0x39e6a8 : 0xb02626);
-      exitHit.userData.interact.label = on
-        ? "Emergency Exit — Escape Blackwood"
-        : "Emergency Exit (Locked — Read Subject 04 File)";
-    }
-
-    function setPowerRestored(on) {
-      if (fuseBoxLever) fuseBoxLever.rotation.z = on ? -0.55 : 0.55;
-      fuseSlotMeshes.forEach(function (m) {
-        m.material.color.setHex(on ? 0x39e6a8 : 0x8a1c1c);
+    function setHospitalPower(on, count) {
+      if (hospBreakerLever) hospBreakerLever.rotation.z = on ? -0.55 : 0.55;
+      hospFuseIndicators.forEach(function (m, i) {
+        m.material.color.setHex(i < (on ? 2 : count) ? 0x39e6a8 : 0x9c1e1e);
       });
-      labLights.forEach(function (l) {
-        l.baseIntensity = on ? 1.55 : 0.22;
+      hospitalLights.forEach(function (l) {
+        l.baseIntensity = on ? 1.45 : 0.65;
         l.light.intensity = l.baseIntensity;
       });
-      if (doors.lab) {
-        doors.lab.requiresPower = false;
-        doors.lab.unlocked = true;
-      }
     }
 
-    function updateFuseIndicators(count) {
-      fuseSlotMeshes.forEach(function (m, i) {
-        m.material.color.setHex(i < count ? 0x39e6a8 : 0x8a1c1c);
+    function setEmergencyMode(on) {
+      emergencyMode = !!on;
+      labLights.concat(controlLights).forEach(function (l) {
+        l.light.color.setHex(on ? 0xcc2c2c : l.baseColor);
+        l.bulbMat.color.setHex(on ? 0xff4242 : l.baseColor);
       });
     }
 
-    function update(dt, elapsed, tension, chairScare) {
-      // Animate swinging doors smoothly
-      Object.keys(doors).forEach(function (key) {
-        const d = doors[key];
+    function setQualityPreset(level) {
+      if (level === "low") {
+        rainEnabled = false;
+        rainSystem.visible = false;
+        dustMat.opacity = 0.16;
+      } else if (level === "medium") {
+        rainEnabled = true;
+        rainSystem.visible = true;
+        rainMat.opacity = 0.28;
+        dustMat.opacity = 0.28;
+      } else {
+        rainEnabled = true;
+        rainSystem.visible = true;
+        rainMat.opacity = 0.45;
+        dustMat.opacity = 0.36;
+      }
+    }
+
+    function update(dt, elapsed, tension, playerPos, isOutdoor, lightningFlash) {
+      // Smooth swinging doors
+      Object.keys(doors).forEach(function (k) {
+        const d = doors[k];
         const target = d.open ? 1 : 0;
         d.openProgress += (target - d.openProgress) * Math.min(1, dt * 4.5);
         d.pivot.rotation.y = d.openProgress * d.targetAngle;
         d.collider.enabled = d.openProgress < 0.5;
       });
 
-      // Flickering bulbs (accelerates when Watcher is near!)
-      const stressMult = 1 + tension * 3.5;
+      // Smooth sliding drawers
+      Object.keys(drawers).forEach(function (k) {
+        const dr = drawers[k];
+        const target = dr.open ? 1 : 0;
+        dr.progress += (target - dr.progress) * Math.min(1, dt * 5.0);
+        dr.group.position.z = dr.baseZ + dr.progress * 0.42;
+      });
+
+      // Flickering lights react to tension
+      const stressMult = 1 + tension * (emergencyMode ? 5.2 : 3.2);
       for (let i = 0; i < flickeringLights.length; i++) {
         const fl = flickeringLights[i];
-        const wave = Math.sin(elapsed * 4.5 * fl.rate * stressMult + fl.phase)
-          * Math.sin(elapsed * 13.7 + fl.phase * 2.1);
-        const dim = wave > 0.72 - tension * 0.28 ? 0.16 : 1.0;
+        const wave = Math.sin(elapsed * 4.3 * fl.rate * stressMult + fl.phase) * Math.sin(elapsed * 12.1 + fl.phase * 2.0);
+        const dim = wave > 0.72 - tension * 0.26 ? 0.16 : 1.0;
         fl.light.intensity = fl.baseIntensity * dim;
       }
 
-      // Gently drift dust motes
-      dustPoints.position.y = Math.sin(elapsed * 0.25) * 0.22;
-
-      // Subtle fluid pulse in lab containment tanks
-      for (let i = 0; i < labTankFluids.length; i++) {
-        labTankFluids[i].mat.emissiveIntensity =
-          labTankFluids[i].base + Math.sin(elapsed * 2.2 + i) * 0.12;
+      // Rain follows player outdoors only
+      if (rainEnabled && playerPos) {
+        rainSystem.visible = isOutdoor;
+        if (isOutdoor) {
+          rainSystem.position.set(playerPos.x, 0, playerPos.z);
+          const posArr = rainGeo.attributes.position.array;
+          for (let i = 0; i < maxRain; i++) {
+            posArr[i * 3 + 1] -= rainDrops[i] * dt;
+            if (posArr[i * 3 + 1] < 0) posArr[i * 3 + 1] = 17.5;
+          }
+          rainGeo.attributes.position.needsUpdate = true;
+        }
+      } else {
+        rainSystem.visible = false;
       }
 
-      // Rocking chair horror event in Children's Bedrooms
-      if (rockingChair && chairScare > 0) {
-        rockingChair.rotation.x = Math.sin(elapsed * 5.2) * 0.22 * chairScare;
+      // Lightning illumination pulse
+      if (lightningLight) {
+        lightningLight.intensity = lightningFlash * (isOutdoor ? 2.8 : 0.45);
+      }
+
+      // Gently float dust & pulse tank fluid
+      dustSystem.position.y = Math.sin(elapsed * 0.26) * 0.24;
+      for (let i = 0; i < tankFluids.length; i++) {
+        tankFluids[i].mat.emissiveIntensity = tankFluids[i].base + Math.sin(elapsed * 2.1 + i) * 0.15;
+      }
+      if (shadowTreeMark) {
+        shadowTreeMark.material.opacity = 0.72 + Math.sin(elapsed * 2.4) * 0.2;
       }
     }
 
     function resetDoors() {
-      Object.keys(doors).forEach(function (key) {
-        const d = doors[key];
-        d.open = false;
-        d.openProgress = 0;
-        d.pivot.rotation.y = 0;
-        d.collider.enabled = true;
+      Object.keys(doors).forEach(function (k) {
+        const d = doors[k];
+        d.open = false; d.openProgress = 0; d.pivot.rotation.y = 0; d.collider.enabled = true;
+      });
+    }
+
+    function resetDrawers() {
+      Object.keys(drawers).forEach(function (k) {
+        const dr = drawers[k];
+        dr.open = false; dr.progress = 0; dr.taken = false; dr.group.position.z = dr.baseZ;
       });
     }
 
@@ -1123,13 +997,15 @@ window.TLN_WORLD = (function () {
       colliders,
       interactables,
       doors,
+      drawers,
       getFloorHeight,
       getZoneId,
-      setPowerRestored,
-      setExitUnlocked,
-      updateFuseIndicators,
+      setHospitalPower,
+      setEmergencyMode,
+      setQualityPreset,
       update,
-      resetDoors
+      resetDoors,
+      resetDrawers
     };
   }
 

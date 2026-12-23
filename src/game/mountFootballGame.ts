@@ -1,6 +1,18 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { DifficultyLevel, GameMode, MatchRecord } from "../types/game";
+import {
+  PlayerModelSlot,
+  TextureTarget,
+  disposeObject3D,
+  loadFBXOrGLBAnimations,
+  loadGLTFModel,
+  loadSRGBTexture,
+  matchClipForState,
+  normalizePlayerModel,
+  normalizeStadiumModel,
+} from "./customAssets";
 import {
   EF2027_HEROES,
   EF2027_SQUAD_AWAY,
@@ -9,7 +21,17 @@ import {
   FaceScanProfile,
 } from "./efootballSquads";
 import {
+  BENCH_PLAYERS,
+  ControlScheme,
+  FORMATIONS,
+  FormationId,
+  GraphicsQuality,
+  TeamPresetId,
+  getTeamPreset,
+} from "./proFootballConfig";
+import {
   build3DGrassField,
+  build3DPitchLines,
   buildStadiumEnvironment,
   createNumberBadgeTexture,
   createStadiumTextures,
@@ -31,6 +53,7 @@ import {
   createSculptedTorsoGeometry,
   createSharedHairGeos,
   createShortsLegGeometry,
+  createBlueOrangeBootTexture,
   createShortsTexture,
   createSkinMuscleTexture,
   createSkinNormalTexture,
@@ -80,7 +103,24 @@ export type GameState =
   | "pens"
   | "pause"
   | "end";
-export type CameraMode = "dynamic" | "chase" | "wide";
+export type CameraMode = "dynamic" | "chase" | "wide" | "classic";
+export type TimeOfDay = "night" | "day";
+export type MatchAlertTone = "goal" | "card" | "info" | "save";
+
+export interface MatchAlert {
+  text: string;
+  tone: MatchAlertTone;
+}
+
+export type GamepadMenuInput =
+  | "up"
+  | "down"
+  | "left"
+  | "right"
+  | "confirm"
+  | "back"
+  | "prevTab"
+  | "nextTab";
 
 export interface FootballMountOptions {
   elements: FootballStageElements;
@@ -91,15 +131,43 @@ export interface FootballMountOptions {
   onTouchContextChange?: (hasBall: boolean) => void;
   onActivePlayerChange?: (info: { name: string; num: number; team: 0 | 1 } | null) => void;
   onCameraModeChange?: (mode: CameraMode) => void;
+  onTimeOfDayChange?: (tod: TimeOfDay) => void;
+  onMatchAlert?: (alert: MatchAlert | null) => void;
+  onFpsUpdate?: (fps: number) => void;
+  onGamepadMenuInput?: (action: GamepadMenuInput) => void;
+  onGamepadConnectedChange?: (count: number) => void;
 }
 
 export interface FootballController {
   startMatch: (mode: GameMode) => void;
+  startPenOnly: (mode: GameMode) => void;
   toMenu: () => void;
   pause: () => void;
   focusStage: () => void;
   cycleCamera: () => CameraMode;
   setCameraMode: (mode: CameraMode) => void;
+  toggleTimeOfDay: () => TimeOfDay;
+  setTimeOfDay: (tod: TimeOfDay) => void;
+  setDifficulty: (diff: DifficultyLevel) => void;
+  getDifficulty: () => DifficultyLevel;
+  setMatchDuration: (seconds: number) => void;
+  setFormation: (team: 0 | 1, formation: FormationId) => void;
+  setTeams: (homeId: TeamPresetId, awayId: TeamPresetId) => void;
+  setGraphicsQuality: (q: GraphicsQuality) => void;
+  setShadowsEnabled: (enabled: boolean) => void;
+  setControlScheme: (scheme: ControlScheme) => void;
+  makeSubstitution: (team: 0 | 1) => void;
+  toggleMute: () => void;
+  applyCustomTexture: (target: TextureTarget, url: string | null) => Promise<void>;
+  applyCustomStadium: (
+    url: string | null,
+    scale?: number,
+    yOffset?: number
+  ) => Promise<void>;
+  applyCustomPlayer: (slot: PlayerModelSlot, url: string | null) => Promise<string[]>;
+  applyCustomAnimations: (url: string, fileName: string) => Promise<string[]>;
+  playCustomAnimation: (clipName: string) => void;
+  clearCustomAnimations: () => void;
   destroy: () => void;
 }
 
@@ -255,6 +323,8 @@ interface PadPrevState {
   opt?: boolean;
   u?: boolean;
   d?: boolean;
+  lf?: boolean;
+  rt?: boolean;
 }
 
 export function mountFootballGame({
@@ -266,28 +336,41 @@ export function mountFootballGame({
   onTouchContextChange,
   onActivePlayerChange,
   onCameraModeChange,
+  onTimeOfDayChange,
+  onMatchAlert,
+  onFpsUpdate,
+  onGamepadMenuInput,
+  onGamepadConnectedChange,
 }: FootballMountOptions): FootballController {
-  const W = 2940;
-  const H = 1904;
-  const M = 56;
+  const W = 4260;
+  const H = 2760;
+  const M = 80;
   const GY = H / 2;
-  const GH = 148;
-  const LEN = 120;
+  const GH = 166;
+  let matchLen = 120;
   const S = 0.1;
   const V = 1.7;
   const GT = 300;
   const PS = 1.0;
-  const PEN_SPOT_DIST = 308;
-  const PEN_BOX_W = 462;
-  const PEN_BOX_HALF_H = 564;
-  const GOAL_BOX_W = 154;
-  const GOAL_BOX_HALF_H = 256;
-  const CENTER_R = 262;
+  const PEN_SPOT_DIST = Math.round(W * (308 / 2940));
+  const PEN_BOX_W = Math.round(W * (462 / 2940));
+  const PEN_BOX_HALF_H = Math.round(H * (564 / 1904));
+  const GOAL_BOX_W = Math.round(W * (154 / 2940));
+  const GOAL_BOX_HALF_H = Math.round(H * (256 / 1904));
+  const CENTER_R = Math.round(H * (262 / 1904));
   const PSPOT = W - PEN_SPOT_DIST;
 
   let mode: GameMode = 1;
   let diff: DifficultyLevel = 1;
+  let homeTeamId: TeamPresetId = "nova";
+  let awayTeamId: TeamPresetId = "metro";
+  let homeFormation: FormationId = "4-4-2";
+  let awayFormation: FormationId = "4-4-2";
+  let controlScheme: ControlScheme = "classic";
+  let subsUsed: [number, number] = [0, 0];
   let state: GameState = "intro";
+  let pausedFromState: GameState = "play";
+  let lastEmittedState: GameState | null = null;
   let stT = 0;
   let introT = 0;
   let cdT = 0;
@@ -317,6 +400,8 @@ export function mountFootballGame({
   let lastTouch: Player | null = null;
   let passTarget: Player | null = null;
   let passTimer = 0;
+  let lastPasser: Player | null = null;
+  let lastPassCd = 0;
   type SetPieceType = "corner" | "throwin" | "goalkick";
   interface SetPieceState {
     type: SetPieceType;
@@ -338,6 +423,9 @@ export function mountFootballGame({
   } | null = null;
 
   let cameraMode: CameraMode = "dynamic";
+  let timeOfDay: TimeOfDay = "night";
+  let alertTimer = 0;
+  let lastCommentaryAt = 0;
   let lastCamFov = 42;
   const camLook = new THREE.Vector3(0, 3.2, 0);
   const camTargetPos = new THREE.Vector3();
@@ -425,14 +513,16 @@ export function mountFootballGame({
 
   function setup() {
     P = [];
-    form.forEach(([r, fx, fy], idx) => {
+    const hForm = FORMATIONS[homeFormation];
+    const aForm = FORMATIONS[awayFormation];
+    hForm.forEach(([r, fx, fy], idx) => {
       const a = mk(0, r, fx * W, GY + fy * H, EF2027_SQUAD_HOME[idx]);
-      const b = mk(1, r, W - fx * W, GY + fy * H, EF2027_SQUAD_AWAY[idx]);
-      const line: Player["line"] =
-        r === "gk" ? "G" : fx < 0.25 ? "D" : fx < 0.4 ? "M" : "A";
-      a.line = line;
-      b.line = line;
-      P.push(a, b);
+      a.line = r === "gk" ? "G" : fx < 0.25 ? "D" : fx < 0.4 ? "M" : "A";
+      P.push(a);
+      const [ar, afx, afy] = aForm[idx] || [r, fx, fy];
+      const b = mk(1, ar, W - afx * W, GY + afy * H, EF2027_SQUAD_AWAY[idx]);
+      b.line = ar === "gk" ? "G" : afx < 0.25 ? "D" : afx < 0.4 ? "M" : "A";
+      P.push(b);
     });
     ball.x = W / 2;
     ball.y = GY;
@@ -446,6 +536,8 @@ export function mountFootballGame({
     kickCd = 0;
     passTarget = null;
     passTimer = 0;
+    lastPasser = null;
+    lastPassCd = 0;
     setPiece = null;
     const mid = { x: W / 2, y: GY };
     for (const c of C) {
@@ -484,23 +576,42 @@ export function mountFootballGame({
     onWebglError?.("تعذر تشغيل الرسوميات ثلاثية الأبعاد (WebGL غير مدعوم في هذا المتصفح).");
     return {
       startMatch: () => {},
+      startPenOnly: () => {},
       toMenu: () => {},
       pause: () => {},
       focusStage: () => {},
       cycleCamera: () => "dynamic",
       setCameraMode: () => {},
+      toggleTimeOfDay: () => "night",
+      setTimeOfDay: () => {},
+      setDifficulty: () => {},
+      getDifficulty: () => 1,
+      setMatchDuration: () => {},
+      setFormation: () => {},
+      setTeams: () => {},
+      setGraphicsQuality: () => {},
+      setShadowsEnabled: () => {},
+      setControlScheme: () => {},
+      makeSubstitution: () => {},
+      toggleMute: () => {},
+      applyCustomTexture: async () => {},
+      applyCustomStadium: async () => {},
+      applyCustomPlayer: async () => [],
+      applyCustomAnimations: async () => [],
+      playCustomAnimation: () => {},
+      clearCustomAnimations: () => {},
       destroy: () => {},
     };
   }
 
   const vEl = elements.viewport;
   const sc = new THREE.Scene();
-  const cam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 640);
+  const cam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 1150);
   vEl.innerHTML = "";
   vEl.appendChild(renderer.domElement);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 0.78;
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = !isSoftwareGl;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -508,10 +619,11 @@ export function mountFootballGame({
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   sc.environment = envTex;
+  sc.environmentIntensity = 0.58;
   pmrem.dispose();
 
-  sc.background = new THREE.Color(0x162650);
-  sc.fog = new THREE.FogExp2(0x1e2e52, 0.00075);
+  sc.background = new THREE.Color(0x091024);
+  sc.fog = new THREE.FogExp2(0x0c162e, 0.00085);
 
   let contextLost = false;
   const onContextLost = (ev: Event) => {
@@ -541,30 +653,61 @@ export function mountFootballGame({
     typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => rs()) : null;
   resizeObserver?.observe(vEl);
 
-  // Natural Stadium Daylight/Floodlight Rig (crisp soft player shadows, velvety turf read)
-  sc.add(new THREE.HemisphereLight(0xd4e8ff, 0x3b6320, 0.94));
-  const dl = new THREE.DirectionalLight(0xfff6e5, 2.55);
-  dl.position.set(-48, 70, 42);
+  // Dynamic Stadium Lighting Rig (defaults to slightly darker evening night mode; toggleable to Day)
+  const hemiLight = new THREE.HemisphereLight(0x7ea0dc, 0x1e3514, 0.54);
+  sc.add(hemiLight);
+  const dl = new THREE.DirectionalLight(0xffe8c8, 1.88);
+  dl.position.set(-70, 95, 62);
   dl.castShadow = !isSoftwareGl;
   dl.shadow.mapSize.set(2048, 2048);
   dl.shadow.radius = 2.6;
   dl.shadow.camera.near = 14;
-  dl.shadow.camera.far = 235;
-  dl.shadow.camera.left = -158;
-  dl.shadow.camera.right = 158;
-  dl.shadow.camera.top = 104;
-  dl.shadow.camera.bottom = -104;
+  dl.shadow.camera.far = 360;
+  dl.shadow.camera.left = -230;
+  dl.shadow.camera.right = 230;
+  dl.shadow.camera.top = 152;
+  dl.shadow.camera.bottom = -152;
   dl.shadow.bias = -0.00032;
   dl.shadow.normalBias = 0.02;
   sc.add(dl);
 
-  const dlFront = new THREE.DirectionalLight(0xdbe8ff, 0.42);
+  const dlFront = new THREE.DirectionalLight(0x9db8e6, 0.24);
   dlFront.position.set(18, 28, 58);
   sc.add(dlFront);
 
-  const dlRim = new THREE.DirectionalLight(0xfff6ea, 0.56);
+  const dlRim = new THREE.DirectionalLight(0xdbe8ff, 0.44);
   dlRim.position.set(28, 34, -52);
   sc.add(dlRim);
+
+  let graphicsQuality: GraphicsQuality = isSoftwareGl ? "low" : "high";
+  let shadowsEnabled = !isSoftwareGl;
+
+  function applyGraphicsQuality(q: GraphicsQuality) {
+    graphicsQuality = q;
+    const baseDpr = window.devicePixelRatio || 1;
+    const dpr = isSoftwareGl ? 1 : q === "low" ? 1 : q === "medium" ? Math.min(baseDpr, 1.5) : Math.min(baseDpr, 2);
+    renderer.setPixelRatio(dpr);
+    const sz = q === "low" ? 512 : q === "medium" ? 1024 : 2048;
+    if (dl.shadow.mapSize.x !== sz || dl.shadow.mapSize.y !== sz) {
+      dl.shadow.mapSize.set(sz, sz);
+      if (dl.shadow.map) {
+        dl.shadow.map.dispose();
+        dl.shadow.map = null;
+      }
+    }
+    renderer.shadowMap.type = q === "low" ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = shadowsEnabled && !isSoftwareGl;
+    dl.castShadow = shadowsEnabled && !isSoftwareGl;
+    cf.visible = q !== "low";
+    flashMesh.visible = q === "high";
+    rs();
+  }
+
+  function applyShadowsEnabled(on: boolean) {
+    shadowsEnabled = on;
+    renderer.shadowMap.enabled = on && !isSoftwareGl;
+    dl.castShadow = on && !isSoftwareGl;
+  }
 
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const texSet = createStadiumTextures(W, H, M, GY, maxAniso);
@@ -580,30 +723,74 @@ export function mountFootballGame({
       normalScale: new THREE.Vector2(0.48, 0.48),
       roughnessMap: texSet.roughnessMap,
       aoMap: texSet.aoMap,
-      aoMapIntensity: 0.58,
+      aoMapIntensity: 0.72,
       roughness: 1.0,
       metalness: 0.0,
-      envMapIntensity: 0.15,
+      envMapIntensity: 0.09,
     })
   );
   pitch.rotation.x = -Math.PI / 2;
   pitch.receiveShadow = true;
   sc.add(pitch);
 
+  // Crisp 3D white chalk markings raised slightly above turf for sharp visibility from all angles
+  const pitchLines = build3DPitchLines(W, H, S);
+  sc.add(pitchLines);
+
   // Velvety flat-hugging mowed micro-turf tufts matched to the emerald mowing stripes
   const grassField = build3DGrassField(W, H, S);
   sc.add(grassField);
 
-  const gr = new THREE.Mesh(
-    new THREE.PlaneGeometry(880, 880),
-    new THREE.MeshStandardMaterial({ color: 0x253e18, roughness: 0.96, metalness: 0 })
-  );
+  const grMat = new THREE.MeshStandardMaterial({
+    color: 0x13220d,
+    roughness: 0.96,
+    metalness: 0,
+  });
+  const gr = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), grMat);
   gr.rotation.x = -Math.PI / 2;
   gr.position.y = -0.05;
   gr.receiveShadow = true;
   sc.add(gr);
 
+  const pitchMat = pitch.material as THREE.MeshStandardMaterial;
+  const origPitchMap = pitchMat.map;
+  const beforeStadiumChildren = new Set<THREE.Object3D>(sc.children);
   const stadiumEnv = buildStadiumEnvironment(sc, W, H, M, S, texSet);
+  const builtInStadiumObjects = sc.children.filter(
+    (obj) => !beforeStadiumChildren.has(obj) && obj.name !== "skyDome"
+  );
+  let customStadiumGroup: THREE.Group | null = null;
+  let customStadiumRawUrl: string | null = null;
+  let customStadiumTemplate: THREE.Group | null = null;
+
+  function applyTimeOfDay(next: TimeOfDay) {
+    timeOfDay = next;
+    const isDay = next === "day";
+    renderer.toneMappingExposure = isDay ? 1.08 : 0.78;
+    sc.environmentIntensity = isDay ? 0.96 : 0.58;
+    sc.background = new THREE.Color(isDay ? 0x6ea8e0 : 0x091024);
+    sc.fog = new THREE.FogExp2(isDay ? 0x9cc4e8 : 0x0c162e, isDay ? 0.00038 : 0.00085);
+    hemiLight.color.setHex(isDay ? 0xdbeeff : 0x7ea0dc);
+    hemiLight.groundColor.setHex(isDay ? 0x457326 : 0x1e3514);
+    hemiLight.intensity = isDay ? 0.98 : 0.54;
+    dl.color.setHex(isDay ? 0xfff8ea : 0xffe8c8);
+    dl.intensity = isDay ? 2.55 : 1.88;
+    dlFront.color.setHex(isDay ? 0xe6f0ff : 0x9db8e6);
+    dlFront.intensity = isDay ? 0.44 : 0.24;
+    dlRim.color.setHex(isDay ? 0xffffff : 0xdbe8ff);
+    dlRim.intensity = isDay ? 0.58 : 0.44;
+    pitchMat.aoMapIntensity = isDay ? 0.54 : 0.72;
+    pitchMat.envMapIntensity = isDay ? 0.16 : 0.09;
+    grMat.color.setHex(isDay ? 0x2c4b1c : 0x13220d);
+    stadiumEnv.applyLighting(isDay);
+    onTimeOfDayChange?.(timeOfDay);
+  }
+  function toggleTimeOfDay(): TimeOfDay {
+    const next: TimeOfDay = timeOfDay === "night" ? "day" : "night";
+    applyTimeOfDay(next);
+    showAlert(next === "day" ? "إضاءة نهارية" : "إضاءة ليلية", "info", 1500);
+    return next;
+  }
 
   const goalNets: THREE.Mesh[] = [];
   function goalMesh(s: number) {
@@ -885,6 +1072,8 @@ export function mountFootballGame({
   sc.add(cb, ch, ca, cf, flashMesh);
 
   function crowdAnim(tm: number) {
+    if (graphicsQuality === "low" && Math.floor(tm * 30) % 4 !== 0) return;
+    if (graphicsQuality === "medium" && Math.floor(tm * 60) % 2 !== 0) return;
     const g = state === "goal";
     const excited =
       g ||
@@ -1242,8 +1431,8 @@ export function mountFootballGame({
     }),
   ];
   const collarMats = [
-    new THREE.MeshStandardMaterial({ color: 0xf4e81c, roughness: 0.48 }),
-    new THREE.MeshStandardMaterial({ color: 0x26323f, roughness: 0.48 }),
+    new THREE.MeshStandardMaterial({ color: 0xdfd096, roughness: 0.48 }),
+    new THREE.MeshStandardMaterial({ color: 0xd9c275, roughness: 0.48 }),
   ];
   const coachKitMat = new THREE.MeshStandardMaterial({
     color: 0x182130,
@@ -1252,10 +1441,11 @@ export function mountFootballGame({
     roughness: 0.48,
     metalness: 0.08,
   });
-  const shortsTexHome = createShortsTexture("#14258c", "#f4e81c", maxAniso);
-  const shortsTexAway = createShortsTexture("#d2d7d3", "#2b3644", maxAniso);
-  const sockTexHome = createSockTexture("#f4e81c", "#14258c", "#f4e81c", maxAniso);
-  const sockTexAway = createSockTexture("#cfd5d1", "#334155", "#f8fafc", maxAniso);
+  const shortsTexHome = createShortsTexture("#0c3b96", "#092a6d", maxAniso);
+  const shortsTexAway = createShortsTexture("#e4e9ef", "#0e43a8", maxAniso);
+  const sockTexHome = createSockTexture("#0d3b92", "#b91c27", "#c8b06d", maxAniso);
+  const sockTexAway = createSockTexture("#e4e9ef", "#0e43a8", "#b91c27", maxAniso);
+  const refBootTex = createBlueOrangeBootTexture(maxAniso);
 
   const shortsMats = [
     new THREE.MeshPhysicalMaterial({
@@ -1292,12 +1482,12 @@ export function mountFootballGame({
     }),
   ];
   const sleeveCuffMats = [
-    new THREE.MeshStandardMaterial({ color: 0xf4e81c, roughness: 0.48 }),
-    new THREE.MeshStandardMaterial({ color: 0x2b3644, roughness: 0.48 }),
+    new THREE.MeshStandardMaterial({ color: 0xd6dce6, roughness: 0.48 }),
+    new THREE.MeshStandardMaterial({ color: 0x0e43a8, roughness: 0.48 }),
   ];
   const sleeveMats = [
     new THREE.MeshPhysicalMaterial({
-      color: 0x192ca3,
+      color: 0x0d47b5,
       normalMap: fabricNormalTex,
       normalScale: new THREE.Vector2(0.4, 0.4),
       roughness: 0.52,
@@ -1305,7 +1495,7 @@ export function mountFootballGame({
       sheen: 0.45,
     }),
     new THREE.MeshPhysicalMaterial({
-      color: 0xd3d8d4,
+      color: 0xe8edf3,
       normalMap: fabricNormalTex,
       normalScale: new THREE.Vector2(0.4, 0.4),
       roughness: 0.54,
@@ -1331,13 +1521,30 @@ export function mountFootballGame({
       sheen: 0.4,
     }),
   ];
-  // Pro football boots palette with leather grain normal map & clearcoat finish
+  // Unified iconic blue & orange football boots with white triple stripes for all players (black for coaches)
+  const refBootMat = new THREE.MeshPhysicalMaterial({
+    map: refBootTex,
+    normalMap: bootNormalTex,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.24,
+    metalness: 0.16,
+    clearcoat: 0.88,
+    clearcoatRoughness: 0.14,
+  });
   const bootPalette = [
-    new THREE.MeshPhysicalMaterial({ color: 0xd9f936, normalMap: bootNormalTex, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.24, metalness: 0.16, clearcoat: 0.88, clearcoatRoughness: 0.14 }),
-    new THREE.MeshPhysicalMaterial({ color: 0xe52135, normalMap: bootNormalTex, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.24, metalness: 0.16, clearcoat: 0.88, clearcoatRoughness: 0.14 }),
-    new THREE.MeshPhysicalMaterial({ color: 0x0fe0b6, normalMap: bootNormalTex, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.24, metalness: 0.18, clearcoat: 0.88, clearcoatRoughness: 0.14 }),
-    new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, normalMap: bootNormalTex, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.26, metalness: 0.14, clearcoat: 0.82, clearcoatRoughness: 0.16 }),
-    new THREE.MeshPhysicalMaterial({ color: 0x181c24, normalMap: bootNormalTex, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.26, metalness: 0.22, clearcoat: 0.88, clearcoatRoughness: 0.14 }),
+    refBootMat,
+    refBootMat,
+    refBootMat,
+    refBootMat,
+    new THREE.MeshPhysicalMaterial({
+      color: 0x181c24,
+      normalMap: bootNormalTex,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.26,
+      metalness: 0.22,
+      clearcoat: 0.88,
+      clearcoatRoughness: 0.14,
+    }),
   ];
   const studMat = new THREE.MeshStandardMaterial({
     color: 0xe2e8f0,
@@ -1432,11 +1639,7 @@ export function mountFootballGame({
     const sh = suit ? coachKitMat : gk ? gkKitMats[team] : kitMats[team];
     const so = suit ? coachKitMat : sockMats[team];
     const shrt = suit ? coachKitMat : shortsMats[team];
-    const bootIdx =
-      spec?.bootColor !== undefined
-        ? spec.bootColor % bootPalette.length
-        : (spec ? spec.num : seed) % bootPalette.length;
-    const bootMat = suit ? bootPalette[4] : bootPalette[bootIdx];
+    const bootMat = suit ? bootPalette[4] : refBootMat;
     const bodyScaleY = suit
       ? 1.02
       : spec?.heightCm
@@ -1545,7 +1748,7 @@ export function mountFootballGame({
           spec.name,
           spec.num,
           team === 1 || (gk && team === 0),
-          !gk && team === 0 ? spec.badgeColor || "#ff2c92" : undefined
+          !gk && team === 0 ? "#e8c868" : undefined
         )
       );
       numPlate.position.set(0, 2.94, -0.322);
@@ -1747,8 +1950,8 @@ export function mountFootballGame({
     return m;
   });
 
-  // eFootball broadcast crisp white ground ring + minimal forward indicator
-  const rings = [0xffffff, 0xff5a5c].map((c) => {
+  // Crisp ground ring + minimal forward indicator (yellow P1 matches classic & FC Mobile style)
+  const rings = [0xffe34f, 0xff5a5c].map((c) => {
     const grp = new THREE.Group();
     const r = new THREE.Mesh(
       new THREE.RingGeometry(1.42, 1.72, 36),
@@ -1756,7 +1959,7 @@ export function mountFootballGame({
         color: c,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.9,
         depthWrite: false,
       })
     );
@@ -1768,7 +1971,7 @@ export function mountFootballGame({
       new THREE.MeshBasicMaterial({
         color: c,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.85,
         depthWrite: false,
       })
     );
@@ -1782,22 +1985,17 @@ export function mountFootballGame({
     return grp;
   });
 
-  // Floating crisp cyan inverted triangle cursor above controlled player (matches screenshot)
-  const headCursors = [0x1cf2ff, 0xff5a5c].map((c) => {
-    const curShape = new THREE.Shape();
-    curShape.moveTo(-0.46, 0.44);
-    curShape.lineTo(0.46, 0.44);
-    curShape.lineTo(0, -0.36);
-    curShape.closePath();
+  // Floating 3D inverted yellow/red marker cone above controlled player (readable from all camera angles)
+  const headCursors = [0xffe34f, 0xff5a5c].map((c) => {
     const cur = new THREE.Mesh(
-      new THREE.ShapeGeometry(curShape),
+      new THREE.ConeGeometry(0.42, 0.82, 12),
       new THREE.MeshBasicMaterial({
         color: c,
-        side: THREE.DoubleSide,
         transparent: true,
         opacity: 0.96,
       })
     );
+    cur.rotation.x = Math.PI;
     cur.visible = false;
     sc.add(cur);
     return cur;
@@ -2089,6 +2287,14 @@ export function mountFootballGame({
       // Ignore
     }
   };
+  const stopSiuuu = () => {
+    try {
+      siuuuAudio.pause();
+      siuuuAudio.currentTime = 0;
+    } catch {
+      // Ignore
+    }
+  };
   const playToggle = () => {
     if (mute) return;
     try {
@@ -2178,6 +2384,43 @@ export function mountFootballGame({
   }
 
   const whistle = (d: number, dl = 0) => tone(2900, 3050, d, "sine", 0.1, dl);
+  const sndPost = () => {
+    tone(740, 310, 0.34, "triangle", 0.24);
+    tone(1180, 520, 0.24, "sine", 0.12);
+    cheer(0.9, 0.45);
+    boost = Math.max(boost, 0.18);
+  };
+  const sndCard = () => {
+    whistle(0.18);
+    whistle(0.24, 0.24);
+  };
+  const showAlert = (text: string, toneKind: MatchAlertTone = "info", durationMs = 2200) => {
+    if (alertTimer) window.clearTimeout(alertTimer);
+    onMatchAlert?.({ text, tone: toneKind });
+    alertTimer = window.setTimeout(() => {
+      onMatchAlert?.(null);
+      alertTimer = 0;
+    }, durationMs);
+  };
+  const sayCommentary = (text: string) => {
+    if (mute) return;
+    const now = performance.now();
+    if (now - lastCommentaryAt < 2400) return;
+    lastCommentaryAt = now;
+    try {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ar-SA";
+      u.rate = 1.08;
+      u.pitch = 1.02;
+      u.volume = 0.72;
+      synth.speak(u);
+    } catch {
+      // Ignore speech synthesis errors on restricted browsers
+    }
+  };
   const sndKick = (pw: number) => {
     tone(150 + pw * 8, 55, 0.12, "sine", Math.min(0.9, pw / 11));
     burst(0.05, 1600, 0.25);
@@ -2270,9 +2513,16 @@ export function mountFootballGame({
     ball.fire = 0;
     ball.air = 0;
     ball.spin = spin;
+    if (target) {
+      lastPasser = p;
+      lastPassCd = 65;
+    } else {
+      lastPasser = null;
+      lastPassCd = 0;
+    }
     lastTouch = p;
     passTarget = target;
-    passTimer = target ? 85 : 0;
+    passTimer = target ? clamp(Math.round(flightFrames(l, pw) + 32), 58, 130) : 0;
     sndKick(pw);
     p.kickAnim = pw > 12.2 ? 22 : 18;
     p.kickPower = pw;
@@ -2296,57 +2546,159 @@ export function mountFootballGame({
     ball.fire = 0;
     passTarget = null;
     passTimer = 0;
+    lastPasser = null;
+    lastPassCd = 0;
     lastTouch = a;
     sndTackle();
     camShake = Math.max(camShake, 0.22);
     spawnBurst(a.x, a.y, 8, [0x2a8f43, 0x6b5b3b, 0x175426], 0.24, 0.85);
+    if (a.sl > 0 && Math.random() < 0.18 && state === "play") {
+      sndCard();
+      showAlert(`بطاقة صفراء! ${a.name}`, "card", 2400);
+      sayCommentary("إنذار وبطاقة صفراء بعد تدخل قوي");
+    }
   }
 
-  function laneClear(p: Player, tx: number, ty: number, ig = false) {
+  function nearestEnemyDist(team: 0 | 1, tx: number, ty: number, ignoreGk = false) {
+    let best = 1e9;
+    for (const o of P) {
+      if (o.team !== team) {
+        if (ignoreGk && o.role === "gk") continue;
+        const d = Math.hypot(o.x - tx, o.y - ty);
+        if (d < best) best = d;
+      }
+    }
+    return best;
+  }
+
+  function laneSafety(p: Player, tx: number, ty: number, ig = false) {
     const dx = tx - p.x;
     const dy = ty - p.y;
     const L = Math.hypot(dx, dy) || 1;
+    const L2 = L * L;
+    let safety = 1.0;
     for (const o of P) {
-      if (o.team !== p.team) {
+      if (o.team !== p.team && !o.stun) {
         if (ig && o.role === "gk") continue;
-        const px = o.x - p.x;
-        const py = o.y - p.y;
-        const u = (px * dx + py * dy) / (L * L);
-        if (u > 0 && u < 1 && Math.abs(px * dy - py * dx) / L < 30) return false;
-      }
-    }
-    return true;
-  }
-
-  function aiPassTarget(p: Player) {
-    const dir = p.team ? -1 : 1;
-    let best: Player | null = null;
-    let bs = -1e9;
-    for (const m of P) {
-      if (m.team === p.team && m.role !== "gk" && m !== p) {
-        const d = dist(m, p);
-        if (d < 90 || d > 980 || !laneClear(p, m.x, m.y)) continue;
-        let open = 1e9;
-        for (const o of P) {
-          if (o.team !== p.team) {
-            const od = dist(o, m);
-            if (od < open) open = od;
+        // Include subtle opponent interception anticipation
+        const ox = o.x + o.vx * 3.5;
+        const oy = o.y + o.vy * 3.5;
+        const px = ox - p.x;
+        const py = oy - p.y;
+        const u = (px * dx + py * dy) / L2;
+        if (u > 0.04 && u < 1.02) {
+          const perp = Math.abs(px * dy - py * dx) / L;
+          // Corridor widens slightly toward mid/receiver because ball slows with friction
+          const blockR = 24 + u * 22;
+          if (perp < blockR) {
+            const threat = (1 - perp / blockR) * (0.65 + u * 0.45);
+            safety = Math.min(safety, 1 - Math.min(1, threat * 1.15));
           }
         }
-        const s = (m.x - p.x) * dir * 0.8 + Math.min(open, 150) * 0.8 - d * 0.15;
+      }
+    }
+    return safety;
+  }
+
+  function laneClear(p: Player, tx: number, ty: number, ig = false) {
+    return laneSafety(p, tx, ty, ig) > 0.28;
+  }
+
+  function interceptPoint(p: Player, maxFrames = 68): [number, number] {
+    const sp = Math.hypot(ball.vx, ball.vy);
+    if (sp < 0.8) return [ball.x, ball.y];
+    const paceFactor = p.spec?.stats ? 0.94 + (p.spec.stats.pace - 78) * 0.004 : 1.0;
+    const pSp = 4.65 * paceFactor * V;
+    let bx = ball.x;
+    let by = ball.y;
+    let bvx = ball.vx;
+    let bvy = ball.vy;
+    for (let f = 1; f <= maxFrames; f++) {
+      bx += bvx;
+      by += bvy;
+      bvx *= 0.987;
+      bvy *= 0.987;
+      if (bx < 12 || bx > W - 12 || by < 12 || by > H - 12) {
+        return [clamp(bx, 18, W - 18), clamp(by, 18, H - 18)];
+      }
+      if (Math.hypot(bx - p.x, by - p.y) <= pSp * f + 18) {
+        return [bx, by];
+      }
+    }
+    return [clamp(bx, 20, W - 20), clamp(by, 20, H - 20)];
+  }
+
+  function aiPassPlan(
+    p: Player,
+    pressed: boolean
+  ): { m: Player; tx: number; ty: number; pw: number; score: number } | null {
+    const dir = p.team ? -1 : 1;
+    const att = p.team ? 0 : W;
+    const own = p.team ? W : 0;
+    const inOwnThird = Math.abs(p.x - own) < W * 0.34;
+    let best: { m: Player; tx: number; ty: number; pw: number; score: number } | null = null;
+    let bs = -1e9;
+
+    for (const m of P) {
+      if (m.team !== p.team || m === p || m.stun > 0) continue;
+      // Allow safe back-pass to GK only when heavily pressed in our own third
+      if (m.role === "gk" && (!pressed || !inOwnThird)) continue;
+
+      const d0 = dist(m, p);
+      if (d0 < 65 || d0 > 1100) continue;
+
+      // Evaluate standard led pass
+      const lead = leadPos(p, m, false);
+      const candidates: Array<[number, number, number, number]> = [
+        [lead[0], lead[1], lead[2], 0],
+      ];
+
+      // Also consider a through-ball into space if teammate is ahead of passer
+      if (m.role !== "gk" && (m.x - p.x) * dir > 35 && Math.abs(att - m.x) > 190) {
+        const spX = clamp(m.x + dir * 155, 60, W - 60);
+        const spY = clamp(m.y + (GY - m.y) * 0.14 + m.vy * 8, 46, H - 46);
+        const sd = Math.max(40, Math.hypot(spX - p.x, spY - p.y) - 18);
+        candidates.push([spX, spY, clamp(passPw(sd, p) * 1.08, 6.2, 18.2), 28]);
+      }
+
+      for (const [tx, ty, pw, bonus] of candidates) {
+        const d = Math.hypot(tx - p.x, ty - p.y);
+        if (d < 62 || d > 1140) continue;
+        const safety = laneSafety(p, tx, ty, true);
+        if (safety < 0.24) continue;
+
+        const open = Math.min(nearestEnemyDist(p.team, tx, ty, true), 210);
+        const prog = (tx - p.x) * dir;
+        const receiverRun = m.vx * dir;
+        const gkPenalty = m.role === "gk" ? -85 : 0;
+        const pingPongPenalty = lastPasser === m && lastPassCd > 0 && !pressed ? -95 : 0;
+        const boxBonus =
+          Math.abs(att - tx) < 500 && Math.abs(ty - GY) < 420 && open > 70 ? 48 : 0;
+        // Prefer slightly wider safe outlets over congested midfield when pressed
+        const reliefBonus = pressed && prog > -240 && open > 95 ? 55 : 0;
+
+        const s =
+          prog * 0.22 +
+          open * 0.85 +
+          safety * 155 -
+          Math.max(0, d - 280) * 0.08 +
+          Math.max(-20, receiverRun * 14) +
+          boxBonus +
+          reliefBonus +
+          bonus +
+          gkPenalty +
+          pingPongPenalty;
+
         if (s > bs) {
           bs = s;
-          best = m;
+          best = { m, tx, ty, pw, score: s };
         }
       }
     }
-    return bs > -40 ? best : null;
+    const minAccept = pressed ? -20 : 120;
+    return best && bs > minAccept ? best : null;
   }
 
-  function aiPass(p: Player, m: Player) {
-    const r = leadPos(p, m, false);
-    kick(p, r[0] - p.x, r[1] - p.y, r[2], m);
-  }
 
   function aiMove(p: Player): [number, number] {
     const t = p.team;
@@ -2359,7 +2711,13 @@ export function mountFootballGame({
     let ty: number;
     let sp = mode === 1 && t ? [2.7, 3, 3.4][diff] : 3.1;
 
-    if (bo === p) {
+    if (passTarget === p && passTimer > 0 && !(ball.air > 0) && !bo) {
+      // Active pass receiver sprints onto the optimal intercept line to meet the ball cleanly
+      const ip = interceptPoint(p);
+      tx = ip[0];
+      ty = ip[1];
+      sp *= 1.18;
+    } else if (bo === p) {
       p.aiT = (p.aiT || 0) - 1;
       let press = 0;
       let n: Player | null = null;
@@ -2367,7 +2725,7 @@ export function mountFootballGame({
       for (const o of P) {
         if (o.team !== t && o.role !== "gk") {
           const d = dist(o, p);
-          if (d < 75) press++;
+          if (d < 105) press++;
           if (d < nd) {
             nd = d;
             n = o;
@@ -2394,38 +2752,85 @@ export function mountFootballGame({
         kick(p, att - p.x, cornerY - p.y, 14.5, null, curl);
         return [0, 0];
       }
-      if (p.aiT <= 0 && kickCd === 0 && (press > 0 || (nd < 95 && Math.random() < 0.06))) {
-        p.aiT = 22;
-        const m = aiPassTarget(p);
-        if (m) {
-          aiPass(p, m);
-          return [0, 0];
+      if (p.aiT <= 0 && kickCd === 0) {
+        const shouldScan = press > 0 || nd < 145 || Math.random() < 0.04;
+        if (shouldScan) {
+          const plan = aiPassPlan(p, press > 0 || nd < 95);
+          if (plan && (press > 0 || nd < 130 || plan.score > 165)) {
+            p.aiT = press > 0 ? 18 : 26;
+            kick(p, plan.tx - p.x, plan.ty - p.y, plan.pw, plan.m);
+            return [0, 0];
+          }
+          p.aiT = 10;
         }
       }
       tx = att;
       ty = GY;
-      if (n && nd < 150) ty = clamp(p.y + (p.y >= n.y ? 260 : -260), 40, H - 40);
+      if (n && nd < 155) ty = clamp(p.y + (p.y >= n.y ? 260 : -260), 40, H - 40);
       sp *= 1.07;
     } else if (hasT) {
       const L = p.line;
+      let baseX: number;
+      let baseY: number;
       if (L === "A") {
-        tx = clamp(bo.x + dir * 380, 140, W - 140);
-        ty = clamp(p.hy + (bo.y - GY) * 0.25 + (p.y > GY ? -50 : 50), 60, H - 60);
-        sp *= 1.12;
+        // Wingers hug open flank space and strikers attack the penalty box channels
+        const isWide = Math.abs(p.hy - GY) > 220;
+        const nearBox = Math.abs(att - bo.x) < 680;
+        baseX = clamp(bo.x + dir * (nearBox ? 250 : 390), 130, W - 130);
+        baseY = isWide && nearBox
+          ? clamp(p.hy * 0.62 + GY * 0.38, 90, H - 90)
+          : clamp(p.hy + (bo.y - GY) * 0.24 + (p.y > GY ? -55 : 55), 70, H - 70);
+        sp *= nearBox ? 1.18 : 1.14;
       } else if (L === "M") {
-        tx = clamp(bo.x + dir * 150, 100, W - 100);
-        ty = p.hy + (bo.y - GY) * 0.42;
-        sp *= 1.04;
+        // Midfielders constantly link passing triangles ahead and behind the carrier
+        baseX = clamp(bo.x + dir * 165, 110, W - 110);
+        baseY = clamp(p.hy + (bo.y - GY) * 0.44, 70, H - 70);
+        sp *= 1.07;
       } else {
-        tx = clamp(bo.x - dir * 300, 80, W - 80);
-        ty = p.hy + (bo.y - GY) * 0.16;
+        baseX = clamp(bo.x - dir * 280, 90, W - 90);
+        baseY = clamp(p.hy + (bo.y - GY) * 0.16, 70, H - 70);
+      }
+
+      // Actively shift into an open passing pocket with a clear lane from the ball carrier
+      tx = baseX;
+      ty = baseY;
+      let bestPocket = -1e9;
+      const offsets: Array<[number, number]> = [
+        [0, 0],
+        [dir * 95, -135],
+        [dir * 95, 135],
+        [-dir * 80, -110],
+        [-dir * 80, 110],
+      ];
+      for (const [ox, oy] of offsets) {
+        const cx = clamp(baseX + ox, 80, W - 80);
+        const cy = clamp(baseY + oy, 60, H - 60);
+        const cd = Math.hypot(cx - bo.x, cy - bo.y);
+        if (cd < 105 || cd > 920) continue;
+        const lane = laneSafety(bo, cx, cy, true);
+        const open = Math.min(nearestEnemyDist(t, cx, cy, true), 180);
+        let crowd = 0;
+        for (const tm of P) {
+          if (tm.team === t && tm !== p && tm !== bo && tm.role !== "gk") {
+            const td = Math.hypot(tm.x - cx, tm.y - cy);
+            if (td < 130) crowd += 130 - td;
+          }
+        }
+        const pocketScore = lane * 140 + open * 0.7 - crowd * 0.55 - (ox === 0 && oy === 0 ? -12 : 0);
+        if (pocketScore > bestPocket) {
+          bestPocket = pocketScore;
+          tx = cx;
+          ty = cy;
+        }
       }
     } else if (
       chasers[t] === p ||
       (bo && chasers2[t] === p && dist(p, ball) < 380)
     ) {
-      tx = ball.x + ball.vx * 6;
-      ty = ball.y + ball.vy * 6;
+      const ip = interceptPoint(p, 48);
+      tx = ip[0];
+      ty = ip[1];
+      sp *= 1.08;
     } else {
       let mkP: Player | null = null;
       let md = 1e9;
@@ -2443,9 +2848,15 @@ export function mountFootballGame({
       if (mkP && md < 440) {
         tx = mkP.x + (own > mkP.x ? 1 : -1) * 38;
         ty = mkP.y + (GY - mkP.y) * 0.12;
+      } else if (p.line === "D") {
+        // Cohesive backline shifts horizontally & vertically together as one compact unit
+        const unitShiftX = (ball.x - W / 2) * 0.42;
+        const unitShiftY = (ball.y - GY) * 0.34;
+        tx = clamp(p.hx + unitShiftX, own === 0 ? 110 : W * 0.42, own === 0 ? W * 0.58 : W - 110);
+        ty = clamp(p.hy + unitShiftY, 80, H - 80);
       } else {
-        tx = p.hx + (ball.x - W / 2) * (p.line === "A" ? 0.2 : 0.35);
-        ty = p.hy + (ball.y - GY) * 0.3;
+        tx = p.hx + (ball.x - W / 2) * (p.line === "A" ? 0.22 : 0.38);
+        ty = p.hy + (ball.y - GY) * 0.32;
       }
     }
 
@@ -2754,10 +3165,25 @@ export function mountFootballGame({
 
     if (hum && c) {
       let [ix, iy] = moveVec(p.team);
-      if (!ix && !iy && passTarget === p && passTimer > 0 && dist(p, ball) < 220) {
-        const d = dist(p, ball) || 1;
-        ix = ((ball.x - p.x) / d) * 0.78;
-        iy = ((ball.y - p.y) / d) * 0.78;
+      if (passTarget === p && passTimer > 0 && !(ball.air > 0) && dist(p, ball) < 420) {
+        const ip = interceptPoint(p, 52);
+        const d = Math.hypot(ip[0] - p.x, ip[1] - p.y) || 1;
+        const bx = (ip[0] - p.x) / d;
+        const by = (ip[1] - p.y) / d;
+        if (!ix && !iy) {
+          ix = bx * 0.92;
+          iy = by * 0.92;
+        } else {
+          // Gentle smart receiving assist so the player cushions onto the ball path naturally
+          const align = ix * bx + iy * by;
+          if (align > -0.25) {
+            ix = ix * 0.58 + bx * 0.42;
+            iy = iy * 0.58 + by * 0.42;
+            const ml = Math.hypot(ix, iy) || 1;
+            ix /= ml;
+            iy /= ml;
+          }
+        }
       } else if (c.press && !hasBall(c)) {
         const px = ball.x + ball.vx * 4;
         const py = ball.y + ball.vy * 4;
@@ -2917,6 +3343,9 @@ export function mountFootballGame({
     passTarget = null;
     passTimer = 0;
     ballOwner = null;
+    if (type === "corner") showAlert("ركنية!", "info", 1700);
+    else if (type === "goalkick") showAlert("ضربة مرمى", "info", 1400);
+    else showAlert("رمية تماس", "info", 1300);
     kickCd = 0;
 
     let taker: Player;
@@ -3029,17 +3458,18 @@ export function mountFootballGame({
           ty = clamp(p.y + a[1] * 210, 60, H - 60);
         }
       } else {
-        target = aiPassTarget(p);
-        if (target) {
-          tx = target.x;
-          ty = target.y;
+        const plan = aiPassPlan(p, true);
+        if (plan) {
+          target = plan.m;
+          tx = plan.tx;
+          ty = plan.ty;
         } else {
           tx = clamp(p.x + (sp.team ? -180 : 180), 80, W - 80);
           ty = clamp(p.y - sp.sideY * 180, 90, H - 90);
         }
       }
       const d = Math.hypot(tx - p.x, ty - p.y);
-      const pw = clamp(passPw(d) * 0.92, 6.2, 14.5);
+      const pw = clamp(passPw(d, p) * 0.92, 6.2, 14.5);
       kick(p, tx - p.x, ty - p.y, pw, target);
       ball.air = ball.air0 = 14;
       if (c && target) {
@@ -3131,7 +3561,11 @@ export function mountFootballGame({
         if (hitPost && Math.abs(ball.vx) > 3) {
           ball.x = ball.x < 2 ? 8 : W - 8;
           ball.vx *= -0.72;
-          tone(480, 260, 0.22, "triangle", 0.09);
+          ball.vy += (Math.random() - 0.5) * 2.2;
+          sndPost();
+          spawnBurst(ball.x, ball.y, 8, [0xffffff, 0xffd23f], 0.28, 0.9);
+          showAlert("في القائم!", "info", 1900);
+          sayCommentary("يا الله! الكرة ترتطم بالقائم!");
           camShake = Math.max(camShake, 0.45);
           return;
         }
@@ -3175,7 +3609,8 @@ export function mountFootballGame({
       ball.x = 6;
       ball.vx *= -0.72;
       if (hitPost && Math.abs(ball.vx) > 3) {
-        tone(480, 260, 0.22, "triangle", 0.09);
+        sndPost();
+        showAlert("في القائم!", "info", 1800);
         camShake = Math.max(camShake, 0.45);
       }
     }
@@ -3183,7 +3618,8 @@ export function mountFootballGame({
       ball.x = W - 6;
       ball.vx *= -0.72;
       if (hitPost && Math.abs(ball.vx) > 3) {
-        tone(480, 260, 0.22, "triangle", 0.09);
+        sndPost();
+        showAlert("في القائم!", "info", 1800);
         camShake = Math.max(camShake, 0.45);
       }
     }
@@ -3208,15 +3644,27 @@ export function mountFootballGame({
       const parryY = Math.sign(ball.y - GY || (Math.random() - 0.5)) * (0.55 + Math.random() * 0.4);
       kick(gk, outDir * 0.6, parryY, 10.5);
       cheer(0.95, 0.55);
+      showAlert(`تصدي رائع من ${gk.name}!`, "save", 2000);
+      sayCommentary("تصدي رائع من حارس المرمى!");
       camShake = Math.max(camShake, 0.35);
       return;
     }
-    // Smart GK distribution toward open wing teammate
+    // Smart GK distribution toward safest open wing/midfield teammate
     let target: Player | null = null;
     let bestScore = -1e9;
     for (const m of P) {
-      if (m.team === gk.team && m.role !== "gk") {
-        const s = (m.x - gk.x) * outDir * 0.5 + Math.abs(m.y - GY) * 0.4;
+      if (m.team === gk.team && m.role !== "gk" && m.stun === 0) {
+        const d = dist(gk, m);
+        if (d < 120 || d > 1350) continue;
+        const lane = laneSafety(gk, m.x, m.y, true);
+        if (lane < 0.25) continue;
+        const open = Math.min(nearestEnemyDist(gk.team, m.x, m.y, true), 220);
+        const s =
+          lane * 150 +
+          open * 0.9 +
+          (m.x - gk.x) * outDir * 0.16 +
+          Math.abs(m.y - GY) * 0.28 -
+          Math.max(0, d - 650) * 0.08;
         if (s > bestScore) {
           bestScore = s;
           target = m;
@@ -3224,7 +3672,8 @@ export function mountFootballGame({
       }
     }
     if (target) {
-      kick(gk, target.x - gk.x, target.y - gk.y, clamp(passPw(dist(gk, target)), 7, 13), target);
+      const lead = leadPos(gk, target, false);
+      kick(gk, lead[0] - gk.x, lead[1] - gk.y, clamp(lead[2], 7, 13.5), target);
     } else {
       kick(gk, outDir, (Math.random() - 0.5) * 0.8, 11);
     }
@@ -3250,10 +3699,13 @@ export function mountFootballGame({
         }
         if (ball.fire > 0) continue;
         const humMatchup = C[p.team]?.p === p && C[p.team]?.jk;
-        const trapR = p === passTarget ? 31 : humMatchup ? 26 : 18;
+        const isIntended = p === passTarget && passTimer > 0;
+        const trapR = isIntended ? 35 : humMatchup ? 27 : 20;
         const d = dist(p, ball);
-        if (d < trapR && d < b) {
-          b = d;
+        // Subtle priority for intended receiver actively waiting on a tight 50/50 pass
+        const effD = isIntended ? d - 7 : d;
+        if (d < trapR && effD < b) {
+          b = effD;
           o = p;
         }
       }
@@ -3262,6 +3714,8 @@ export function mountFootballGame({
           gkClearOrParry(o);
           return clampBall();
         }
+        const wasReceiving = o === passTarget;
+        const incomingSp = Math.hypot(ball.vx, ball.vy);
         ballOwner = o;
         lastTouch = o;
         passTarget = null;
@@ -3269,17 +3723,20 @@ export function mountFootballGame({
         ball.spin = 0;
         const c = C[o.team];
         const isHuman = !!(c && c.p === o);
+        const dribbleStat = o.spec?.stats?.dribble ?? 78;
+        const controlTight = clamp(0.48 + (dribbleStat - 65) * 0.008, 0.44, 0.78);
         const lead =
           isHuman && c?.tb && !c?.jk
             ? 17.5
             : isHuman && c?.jk
             ? 9.5
             : 13;
-        const lerpK = o.sk > 0 ? 0.65 : 0.52;
+        // On a crisp pass reception, softly cushion ball velocity into the receiver's stride
+        const lerpK = wasReceiving && incomingSp > 6 ? controlTight * 0.85 : o.sk > 0 ? 0.65 : 0.56;
         ball.x += (o.x + o.dx * lead - ball.x) * lerpK;
         ball.y += (o.y + o.dy * lead - ball.y) * lerpK;
-        ball.vx = o.vx * 1.06;
-        ball.vy = o.vy * 1.06;
+        ball.vx = o.vx * 1.06 + (wasReceiving ? ball.vx * (1 - controlTight) * 0.25 : 0);
+        ball.vy = o.vy * 1.06 + (wasReceiving ? ball.vy * (1 - controlTight) * 0.25 : 0);
         return clampBall();
       }
     }
@@ -3302,7 +3759,7 @@ export function mountFootballGame({
       kickCd <= 8 &&
       state === "play" &&
       !(ball.air > 0) &&
-      Math.hypot(ball.vx, ball.vy) > 8.5
+      Math.hypot(ball.vx, ball.vy) > 7.8
     ) {
       const dx = ball.x - ox;
       const dy = ball.y - oy;
@@ -3314,29 +3771,33 @@ export function mountFootballGame({
         const u = clamp(((p.x - ox) * dx + (p.y - oy) * dy) / L2, 0, 1);
         const d = Math.hypot(ox + dx * u - p.x, oy + dy * u - p.y);
         const humMatchup = C[p.team]?.p === p && C[p.team]?.jk;
+        const isIntended = p === passTarget && passTimer > 0;
         const sweepR =
           p.role === "gk"
             ? ball.fire > 0
               ? 32
               : 38
-            : p === passTarget
-            ? 30
+            : isIntended
+            ? 34
             : humMatchup
             ? 27
-            : 20;
+            : 21;
         if (d < sweepR) {
           if (p.role === "gk") {
             ball.x = ox + dx * u;
             ball.y = oy + dy * u;
             gkClearOrParry(p);
           } else {
+            const dribbleStat = p.spec?.stats?.dribble ?? 78;
+            const controlTight = clamp(0.45 + (dribbleStat - 65) * 0.008, 0.42, 0.78);
             ballOwner = p;
             lastTouch = p;
             passTarget = null;
             passTimer = 0;
             ball.spin = 0;
-            ball.x = p.x + p.dx * 13;
-            ball.y = p.y + p.dy * 13;
+            // Smooth first-touch cushion instead of hard teleport
+            ball.x += (p.x + p.dx * 13 - ball.x) * controlTight;
+            ball.y += (p.y + p.dy * 13 - ball.y) * controlTight;
             ball.vx = p.vx * 1.05;
             ball.vy = p.vy * 1.05;
           }
@@ -3752,6 +4213,8 @@ export function mountFootballGame({
         : t
         ? "هدف للخصم"
         : "هدف لك!";
+    showAlert(`⚽ ${last}`, "goal", 2800);
+    sayCommentary(t === 0 ? "جوووول! هدف رائع في الشباك!" : "هدف في المرمى!");
     sndGoal(mode === 2 || t === 0);
   }
 
@@ -3796,13 +4259,67 @@ export function mountFootballGame({
   }
 
   function setNames(m: GameMode) {
-    elements.n0.textContent = m === 2 ? "P1" : "BLUE XI";
-    elements.n1.textContent = m === 2 ? "P2" : "RED XI";
+    const h = getTeamPreset(homeTeamId);
+    const a = getTeamPreset(awayTeamId);
+    elements.n0.textContent = m === 2 ? `P1 · ${h.short}` : h.short;
+    elements.n1.textContent = m === 2 ? `P2 · ${a.short}` : a.short;
+  }
+
+  function makeSubstitution(team: 0 | 1) {
+    const bench = BENCH_PLAYERS[team];
+    if (subsUsed[team] >= bench.length) {
+      showAlert("اكتملت التبديلات المتاحة (3/3)", "info", 1800);
+      return;
+    }
+    const candidates = P.filter((p) => p.team === team && p.role !== "gk");
+    if (!candidates.length) return;
+    const ctrl = C[team];
+    const outgoing =
+      ctrl?.p && ctrl.p.role !== "gk"
+        ? ctrl.p
+        : candidates[candidates.length - 1];
+    const subSpec = bench[subsUsed[team]];
+    subsUsed[team]++;
+    outgoing.name = subSpec.name;
+    outgoing.num = subSpec.num;
+    outgoing.spec = subSpec;
+    outgoing.stun = 0;
+    if (ctrl) {
+      ctrl.tur = 1;
+      ctrl.burn = false;
+    }
+    showAlert(`تبديل: دخول #${subSpec.num} ${subSpec.name}`, "info", 2400);
+    sayCommentary(`تبديل تكتيكي ودخول ${subSpec.name}`);
+  }
+
+  function emitStateNow() {
+    if (lastEmittedState !== state) {
+      lastEmittedState = state;
+      onStateChange?.(state);
+    }
+  }
+
+  function clearInputs() {
+    for (const k in keys) keys[k] = 0;
+    tdir.x = 0;
+    tdir.y = 0;
+    stickPid = null;
+    if (elements.knob) elements.knob.style.transform = "none";
+    for (const c of C) {
+      if (c) {
+        c.charging = false;
+        c.press = false;
+        c.jk = false;
+        c.gk = false;
+        c.tb = false;
+      }
+    }
   }
 
   function finishStartCutscene() {
     state = "count";
     cdT = 150;
+    emitStateNow();
   }
 
   function finishHalftimeCutscene() {
@@ -3814,6 +4331,7 @@ export function mountFootballGame({
     state = "count";
     cdT = 120;
     cheer(1.4, 0.38);
+    emitStateNow();
   }
 
   function startMatch(m: GameMode) {
@@ -3821,13 +4339,23 @@ export function mountFootballGame({
       window.clearTimeout(halfWhistleTimer);
       halfWhistleTimer = 0;
     }
+    if (alertTimer) {
+      window.clearTimeout(alertTimer);
+      alertTimer = 0;
+      onMatchAlert?.(null);
+    }
+    stopSiuuu();
     mode = m;
     C = [mkC(0), m === 2 ? mkC(1) : null];
     score = [0, 0];
     clock = 0;
     half = false;
+    subsUsed = [0, 0];
     pen = null;
     penOnly = false;
+    cel = null;
+    pausedFromState = "play";
+    clearInputs();
     setup();
     hideMenu();
     setNames(m);
@@ -3837,14 +4365,28 @@ export function mountFootballGame({
     audioInit();
     playUefaAnthem();
     cheer(2.4, 0.45);
+    emitStateNow();
   }
 
   function startPenOnly(m: GameMode) {
+    if (halfWhistleTimer) {
+      window.clearTimeout(halfWhistleTimer);
+      halfWhistleTimer = 0;
+    }
+    if (alertTimer) {
+      window.clearTimeout(alertTimer);
+      alertTimer = 0;
+      onMatchAlert?.(null);
+    }
+    stopSiuuu();
     mode = m;
     C = [mkC(0), m === 2 ? mkC(1) : null];
     score = [0, 0];
     clock = 0;
     half = false;
+    cel = null;
+    pausedFromState = "pens";
+    clearInputs();
     setup();
     hideMenu();
     setNames(m);
@@ -3852,72 +4394,98 @@ export function mountFootballGame({
     stageFocused = true;
     stopUefaAnthem();
     beginPens();
+    emitStateNow();
   }
 
   function toMenu(focusPlayer = false) {
+    if (halfWhistleTimer) {
+      window.clearTimeout(halfWhistleTimer);
+      halfWhistleTimer = 0;
+    }
+    if (alertTimer) {
+      window.clearTimeout(alertTimer);
+      alertTimer = 0;
+    }
+    onMatchAlert?.(null);
+    stopUefaAnthem();
+    stopSiuuu();
+    clearInputs();
     state = "menu";
+    pausedFromState = "play";
     C = [null, null];
     pen = null;
-    stopUefaAnthem();
+    penOnly = false;
+    cel = null;
+    setPiece = null;
+    ballOwner = null;
+    passTarget = null;
+    score = [0, 0];
+    clock = 0;
+    half = false;
+    subsUsed = [0, 0];
+    stT = 0;
+    cdT = 0;
+    cutT = 0;
     menuCamFocus = focusPlayer;
     if (focusPlayer) menuFocusSeed++;
     hideMenu();
     setup();
-    showMenu(
-      "eFootball 2027 · محمد elg",
-      "تشكيلة نجوم eFootball 2027 (مبابي، رونالدو، لامين يامال، هالاند، ميسي، صلاح) · 11 ضد 11",
-      [
-        { i: "🤖", t: "ضد الكمبيوتر", d: "مباراة 11 ضد 11 أمام الذكاء الاصطناعي", f: () => startMatch(1) },
-        { i: "👥", t: "ضد صديق", d: "لاعبان على نفس الجهاز بكيبورد أو يدّين", f: () => startMatch(2) },
-        { i: "🥅", t: "ركلات ترجيح ضد الكمبيوتر", d: "سدّد وتصدَّ أمام الحارس الذكي", f: () => startPenOnly(1) },
-        { i: "🎯", t: "ركلات ترجيح ضد صديق", d: "مبارزة ركلات على نفس الجهاز", f: () => startPenOnly(2) },
-        {
-          i: "⚙️",
-          t: () => "الصعوبة: " + ["سهل", "عادي", "صعب"][diff],
-          d: "تؤثر على سرعة الخصم",
-          f: () => {
-            diff = ((diff + 1) % 3) as DifficultyLevel;
-            menuCamFocus = true;
-            menuFocusSeed++;
-            menuSel();
-          },
-        },
-      ],
-      false,
-      true
-    );
+    mItems = [];
+    menuEl.style.display = "none";
+    stageFocused = true;
+    emitStateNow();
   }
 
   function pause() {
-    if (state !== "play") return;
-    state = "pause";
-    for (const c of C) {
-      if (c) {
-        c.charging = false;
-        c.press = false;
-        c.jk = false;
-        c.gk = false;
-        c.tb = false;
-      }
+    if (
+      state !== "play" &&
+      state !== "count" &&
+      state !== "goal" &&
+      state !== "pens" &&
+      state !== "startcut" &&
+      state !== "halftime"
+    ) {
+      return;
     }
+    pausedFromState = state;
+    state = "pause";
+    clearInputs();
     showMenu(
       "إيقاف مؤقت",
       "",
       [
         { i: "▶️", t: "متابعة", f: resume },
-        { i: "🔄", t: "إعادة المباراة", f: () => startMatch(mode) },
+        ...(pausedFromState === "play" || pausedFromState === "count"
+          ? [
+              {
+                i: "🔁",
+                t: `تبديل لاعب (${3 - subsUsed[0]} متبقي)`,
+                f: () => {
+                  makeSubstitution(0);
+                  resume();
+                },
+              },
+            ]
+          : []),
+        {
+          i: "🔄",
+          t: penOnly ? "إعادة ركلات الترجيح" : "إعادة المباراة",
+          f: () => (penOnly ? startPenOnly(mode) : startMatch(mode)),
+        },
         { i: "🏠", t: "القائمة الرئيسية", f: () => toMenu(true) },
       ],
       false
     );
+    emitStateNow();
   }
 
   function resume() {
     if (state !== "pause") return;
     hideMenu();
-    for (const k in keys) keys[k] = 0;
-    state = "play";
+    clearInputs();
+    state = pausedFromState === "pause" ? "play" : pausedFromState;
     stageFocused = true;
+    emitStateNow();
   }
 
   function tackle(c: HumanController, k: number) {
@@ -3973,59 +4541,78 @@ export function mountFootballGame({
     const dir = c.t ? -1 : 1;
     const gX = c.t ? 0 : W;
     const v = moveVec(c.t);
+    const shootStat = p.spec?.stats?.shoot ?? 78;
+    const statMul = 0.92 + (shootStat - 72) * 0.0045;
+    const goalDist = Math.abs(gX - p.x);
+    const pressureDist = nearestEnemyDist(c.t, p.x, p.y, true);
+    const underPressure = pressureDist < 62;
+    const oneTouch = passTarget === p || Math.hypot(ball.vx, ball.vy) > 4.2;
     let dx = p.dx;
     let dy = p.dy;
     let spin = 0;
-    if (Math.abs(gX - p.x) < 880 && dx * dir > 0.12) {
+    if (goalDist < 940 && dx * dir > 0.1) {
       const cornerOffset =
         Math.abs(v[1]) > 0.25 ? Math.sign(v[1]) * GH * 0.72 : (p.y > GY ? -1 : 1) * GH * 0.58;
       const gx = gX - p.x;
       const gy = GY + cornerOffset - p.y;
       const l = Math.hypot(gx, gy) || 1;
-      dx = dx * 0.58 + (gx / l) * 0.42;
-      dy = dy * 0.58 + (gy / l) * 0.42;
-      spin = clamp((GY - p.y) * 0.00016, -0.042, 0.042) * dir;
+      // Higher aim assist when shooter has strong shoot stat and space
+      const aimMix = clamp(0.4 + (shootStat - 74) * 0.006 - (underPressure ? 0.1 : 0), 0.28, 0.54);
+      dx = dx * (1 - aimMix) + (gx / l) * aimMix;
+      dy = dy * (1 - aimMix) + (gy / l) * aimMix;
+      // Finesse curl increases naturally from wide/angled shots
+      const angleFactor = clamp((GY - p.y) * 0.00018, -0.048, 0.048) * dir;
+      spin = angleFactor * (goalDist > 420 ? 1.15 : 0.85);
+    }
+    // Slight realistic variance under heavy defensive pressure or weak angle
+    if (underPressure || Math.abs(p.dy) > 0.86) {
+      dy += (Math.random() - 0.5) * (underPressure ? 0.09 : 0.045);
     }
     const stunning = c.charge >= 0.88;
-    const pw = stunning
-      ? 10.2 + Math.min(c.charge, 1.1) * 11.8
-      : 8.5 + Math.min(c.charge, 1) * 10.2;
-    kick(p, dx, dy, pw, null, stunning ? spin * 0.4 : spin);
+    const basePw = stunning
+      ? 10.4 + Math.min(c.charge, 1.1) * 12.0
+      : 8.6 + Math.min(c.charge, 1) * 10.2;
+    const pw = clamp(basePw * statMul * (oneTouch ? 1.06 : 1.0), 8.2, 23.8);
+    kick(p, dx, dy, pw, null, stunning ? spin * 0.45 : spin);
     if (stunning) {
       ball.fire = 150;
       camShake = Math.max(camShake, 0.55);
       sndFire();
+      sayCommentary("تسديدة صاروخية!");
       rumble(c, 250, 0.9, 0.5);
     } else {
       rumble(c, 90, 0.4, 0.2);
     }
   }
 
-  function passPw(d: number) {
-    return clamp((d * 0.0175 + 2.9) / V, 4.8, 19.5);
+  function passPw(d: number, passer?: Player) {
+    const passStat = passer?.spec?.stats?.pass ?? 78;
+    const speedBoost = 1 + (passStat - 78) * 0.0028;
+    return clamp(((d * 0.0168 + 3.25) / V) * speedBoost, 5.1, 19.6);
   }
 
   function flightFrames(d: number, pw: number) {
-    const r = (d * 0.012) / (pw * V);
-    return r < 0.92 ? Math.log(1 - r) / Math.log(0.988) : 55;
+    // Matched accurately to moveBall() damping factor 0.987 (decay = 0.013)
+    const r = (d * 0.013) / Math.max(0.5, pw * V);
+    return r < 0.92 ? Math.log(1 - r) / Math.log(0.987) : 65;
   }
 
   function leadPos(f: Player, m: Player, isHumanSwitch = true): [number, number, number] {
     let tx = m.x;
     let ty = m.y;
     const baseD = Math.max(20, Math.hypot(tx - f.x, ty - f.y) - 18);
-    let pw = passPw(baseD);
-    const leadScale = isHumanSwitch ? 0.35 : 0.72;
-    const maxLead = isHumanSwitch ? 22 : 42;
-    for (let k = 0; k < 3; k++) {
+    let pw = passPw(baseD, f);
+    const leadScale = isHumanSwitch ? 0.56 : 0.82;
+    const maxLead = isHumanSwitch ? 36 : 48;
+    for (let k = 0; k < 4; k++) {
       const d = Math.max(20, Math.hypot(tx - f.x, ty - f.y) - 18);
-      pw = passPw(d);
+      pw = passPw(d, f);
       const n = Math.min(flightFrames(d, pw), maxLead);
-      tx = clamp(m.x + m.vx * n * leadScale, 24, W - 24);
-      ty = clamp(m.y + m.vy * n * leadScale, 24, H - 24);
+      tx = clamp(m.x + m.vx * n * leadScale, 28, W - 28);
+      ty = clamp(m.y + m.vy * n * leadScale, 28, H - 28);
     }
     const fd = Math.max(20, Math.hypot(tx - f.x, ty - f.y) - 18);
-    return [tx, ty, passPw(fd)];
+    return [tx, ty, passPw(fd, f)];
   }
 
   function aimDir(c: HumanController, p: Player): [number, number] {
@@ -4053,18 +4640,14 @@ export function mountFootballGame({
         const d = Math.hypot(dx, dy);
         if (d < minD) continue;
         const cs = (dx * dirX + dy * dirY) / (d || 1);
+        const lead = leadPos(p, t, true);
+        const safety = laneSafety(p, lead[0], lead[1], true);
         let s = cs * 260 - d * wd;
         if (cs < 0.25) s -= 240;
         if (cs < 0) s -= 150;
-        if (!laneClear(p, t.x, t.y, true)) s -= 160;
-        let open = 200;
-        for (const o of P) {
-          if (o.team !== c.t) {
-            const od = dist(o, t);
-            if (od < open) open = od;
-          }
-        }
-        s += open * 0.45;
+        s -= (1 - safety) * 180;
+        const open = Math.min(nearestEnemyDist(c.t, lead[0], lead[1], true), 200);
+        s += open * 0.55;
         if (s > bs) {
           bs = s;
           best = t;
@@ -4083,7 +4666,7 @@ export function mountFootballGame({
     const r = leadPos(p, best, true);
     kick(p, r[0] - p.x, r[1] - p.y, r[2], best);
     c.p = best;
-    c.sw = 50;
+    c.sw = clamp(Math.round(flightFrames(dist(p, best), r[2]) + 18), 46, 85);
   }
 
   function through(c: HumanController) {
@@ -4091,7 +4674,7 @@ export function mountFootballGame({
     if (!p || state !== "play" || !canKickBall(p)) return;
     const dir = c.t ? -1 : 1;
     const a = aimDir(c, p);
-    let best: Player | null = null;
+    let best: { t: Player; tx: number; ty: number; pw: number } | null = null;
     let bs = -1e9;
     for (const t of P) {
       if (t.team === c.t && t.role !== "gk" && t !== p && (t.x - p.x) * dir > 20) {
@@ -4099,11 +4682,18 @@ export function mountFootballGame({
         const dy = t.y - p.y;
         const d = Math.hypot(dx, dy);
         const cs = (dx * a[0] + dy * a[1]) / (d || 1);
-        let s = cs * 150 - d * 0.05 + (t.x - p.x) * dir * 0.12;
-        if (!laneClear(p, t.x + dir * 120, t.y, true)) s -= 110;
-        if (s > bs) {
-          bs = s;
-          best = t;
+        for (const runDist of [115, 165, 215]) {
+          const tx = clamp(t.x + dir * runDist, 45, W - 45);
+          const ty = clamp(t.y + (GY - t.y) * 0.16 + t.vy * 8, 42, H - 42);
+          const safety = laneSafety(p, tx, ty, true);
+          const open = Math.min(nearestEnemyDist(c.t, tx, ty, true), 210);
+          let s = cs * 155 - d * 0.05 + (tx - p.x) * dir * 0.14 + safety * 145 + open * 0.5;
+          if (safety < 0.25) s -= 120;
+          if (s > bs) {
+            bs = s;
+            const sd = Math.max(40, Math.hypot(tx - p.x, ty - p.y));
+            best = { t, tx, ty, pw: clamp(passPw(sd, p) * 1.1, 6.2, 18.0) };
+          }
         }
       }
     }
@@ -4111,12 +4701,9 @@ export function mountFootballGame({
       pass(c);
       return;
     }
-    const tx = clamp(best.x + dir * 145, 40, W - 40);
-    const ty = clamp(best.y + (GY - best.y) * 0.18, 40, H - 40);
-    const d = Math.hypot(tx - p.x, ty - p.y);
-    kick(p, tx - p.x, ty - p.y, clamp(passPw(d) * 1.12, 6, 17.5), best);
-    c.p = best;
-    c.sw = 60;
+    kick(p, best.tx - p.x, best.ty - p.y, best.pw, best.t);
+    c.p = best.t;
+    c.sw = clamp(Math.round(flightFrames(dist(p, best.t), best.pw) + 20), 54, 92);
   }
 
   function lob(p: Player, tx: number, ty: number, target: Player | null = null) {
@@ -4201,7 +4788,6 @@ export function mountFootballGame({
   function step() {
     if (state === "intro") {
       introT++;
-      if (introT > 420) toMenu();
       return;
     }
     if (state === "startcut") {
@@ -4241,6 +4827,8 @@ export function mountFootballGame({
         state = "play";
         whistle(0.5);
         stopUefaAnthem();
+        showAlert("انطلاق المباراة! KICK OFF", "info", 1900);
+        sayCommentary("انطلقت المباراة!");
       } else if (cdT % 60 === 0) {
         tone(660, 660, 0.15, "square", 0.05);
       }
@@ -4281,7 +4869,7 @@ export function mountFootballGame({
     }
 
     clock += 1 / 60;
-    if (!half && clock >= LEN / 2) {
+    if (!half && clock >= matchLen / 2) {
       half = true;
       ball.vx = 0;
       ball.vy = 0;
@@ -4302,17 +4890,21 @@ export function mountFootballGame({
       if (halfWhistleTimer) window.clearTimeout(halfWhistleTimer);
       halfWhistleTimer = window.setTimeout(() => {
         halfWhistleTimer = 0;
-        if (!destroyed) whistle(0.55);
+        if (!destroyed && state === "halftime") whistle(0.55);
       }, 360);
       cheer(2.0, 0.4);
       return;
     }
-    if (clock >= LEN) {
+    if (clock >= matchLen) {
       endMatch();
       return;
     }
 
     if (kickCd > 0) kickCd--;
+    if (lastPassCd > 0) {
+      lastPassCd--;
+      if (lastPassCd === 0) lastPasser = null;
+    }
     if (ball.fire > 0) ball.fire--;
     if (ball.air > 0) {
       ball.air--;
@@ -4343,15 +4935,15 @@ export function mountFootballGame({
       } else {
         const sp = Math.hypot(ball.vx, ball.vy);
         const dp = dist(ball, passTarget);
-        if (sp > 2.2 && dp > 18 && dp < 260) {
+        if (sp > 1.4 && dp > 18 && dp < 380) {
           const tx = passTarget.x + passTarget.vx * 4;
           const ty = passTarget.y + passTarget.vy * 4;
           const dx = tx - ball.x;
           const dy = ty - ball.y;
           const dl = Math.hypot(dx, dy) || 1;
           const dot = (ball.vx * dx + ball.vy * dy) / (sp * dl);
-          if (dot > 0.35) {
-            const blend = 0.16;
+          if (dot > 0.25) {
+            const blend = dp < 140 ? 0.2 : 0.14;
             const nvx = ball.vx * (1 - blend) + (dx / dl) * sp * blend;
             const nvy = ball.vy * (1 - blend) + (dy / dl) * sp * blend;
             const nl = Math.hypot(nvx, nvy) || 1;
@@ -4380,7 +4972,16 @@ export function mountFootballGame({
               }
             }
           }
-          if (!c.p || (c.sw === 0 && dist(c.p, ball) > 55 && dist(c.p, ball) > b + 30)) {
+          // Protect active pass receiver from premature auto-switch mid-flight
+          const awaitingPass =
+            !!c.p && passTarget === c.p && passTimer > 0 && !(ball.air > 0);
+          if (
+            !c.p ||
+            (!awaitingPass &&
+              c.sw === 0 &&
+              dist(c.p, ball) > 55 &&
+              dist(c.p, ball) > b + 30)
+          ) {
             c.p = n;
           }
         }
@@ -4391,8 +4992,17 @@ export function mountFootballGame({
       let b = 1e9;
       let b2 = 1e9;
       chasers[t] = chasers2[t] = null;
+      const lockedRecv =
+        passTarget &&
+        passTimer > 0 &&
+        passTarget.team === t &&
+        passTarget.role !== "gk" &&
+        !(C[t] && C[t]?.p === passTarget)
+          ? passTarget
+          : null;
       for (const p of P) {
         if (p.team === t && p.role !== "gk" && !(C[t] && C[t]?.p === p)) {
+          if (lockedRecv && p === lockedRecv) continue;
           const d = dist(p, ball);
           if (d < b) {
             b2 = b;
@@ -4404,6 +5014,10 @@ export function mountFootballGame({
             chasers2[t] = p;
           }
         }
+      }
+      if (lockedRecv) {
+        chasers2[t] = chasers[t];
+        chasers[t] = lockedRecv;
       }
     }
 
@@ -4597,7 +5211,7 @@ export function mountFootballGame({
   menuEl.addEventListener("pointerdown", stopMenuProp);
 
   /* ---------- input ---------- */
-  const KA: Record<string, [0 | 1, ActionName]> = {
+  const KA_CLASSIC: Record<string, [0 | 1, ActionName]> = {
     Space: [0, "o"],
     KeyK: [0, "o"],
     KeyJ: [0, "x"],
@@ -4616,8 +5230,28 @@ export function mountFootballGame({
     Period: [1, "l2"],
   };
 
+  const KA_PES2021: Record<string, [0 | 1, ActionName]> = {
+    KeyJ: [0, "o"],
+    KeyK: [0, "x"],
+    KeyL: [0, "t"],
+    KeyI: [0, "s"],
+    Space: [0, "l1"],
+    KeyQ: [0, "sk"],
+    ShiftLeft: [0, "r1"],
+    KeyE: [0, "l2"],
+    KeyR: [0, "sk"],
+    Enter: [1, "o"],
+    Slash: [1, "x"],
+    Quote: [1, "t"],
+    Semicolon: [1, "s"],
+    Comma: [1, "l1"],
+    ShiftRight: [1, "r1"],
+    Period: [1, "l2"],
+  };
+
   function keyAct(code: string): [0 | 1, ActionName] | null {
-    const a = KA[code];
+    const map = controlScheme === "pes2021" ? KA_PES2021 : KA_CLASSIC;
+    const a = map[code];
     if (!a) return null;
     let i = a[0];
     if (i === 1 && mode === 1) {
@@ -4629,13 +5263,53 @@ export function mountFootballGame({
 
   const isLiveMatch = () =>
     state === "play" || state === "count" || state === "goal" || state === "pens";
+  const isPauseable = () =>
+    isLiveMatch() || state === "startcut" || state === "halftime";
 
   const onKeyDown = (e: KeyboardEvent) => {
     const targetTag = (e.target as HTMLElement | null)?.tagName;
     if (targetTag === "INPUT" || targetTag === "TEXTAREA") return;
 
-    const shouldCaptureKeys = isLiveMatch() || stageFocused;
+    const shouldCaptureKeys =
+      isPauseable() || state === "pause" || state === "end" || stageFocused;
     if (!shouldCaptureKeys) return;
+
+    if (e.code === "KeyP" || e.code === "Escape") {
+      if (e.repeat) return;
+      if (state === "pause") {
+        e.preventDefault();
+        resume();
+        return;
+      }
+      if (state === "end") {
+        e.preventDefault();
+        toMenu(true);
+        return;
+      }
+      if (isPauseable()) {
+        e.preventDefault();
+        pause();
+        return;
+      }
+      if (state === "menu" && e.code === "Escape") {
+        e.preventDefault();
+        onGamepadMenuInput?.("back");
+        return;
+      }
+    }
+
+    if (e.code === "Backspace" && !e.repeat) {
+      if (state === "end") {
+        e.preventDefault();
+        toMenu(true);
+        return;
+      }
+      if (state === "menu") {
+        e.preventDefault();
+        onGamepadMenuInput?.("back");
+        return;
+      }
+    }
 
     keys[e.code] = 1;
     audioInit();
@@ -4649,7 +5323,6 @@ export function mountFootballGame({
     }
     if (e.repeat) return;
     if (state === "intro") {
-      toMenu();
       return;
     }
     if (state === "startcut") {
@@ -4668,16 +5341,16 @@ export function mountFootballGame({
       cycleCamera();
       return;
     }
+    if (e.code === "KeyN") {
+      toggleTimeOfDay();
+      return;
+    }
     if (state === "goal") {
       if (GT - stT > 90) stT = 0;
       return;
     }
-    if (e.code === "KeyP" || e.code === "Escape") {
-      if (state === "play") pause();
-      else if (state === "pause") resume();
-      return;
-    }
     if (isMenu()) {
+      if (state === "menu" || !mItems.length) return;
       if (e.code === "ArrowUp" || e.code === "KeyW") menuMove(-1);
       else if (e.code === "ArrowDown" || e.code === "KeyS") menuMove(1);
       else if (e.code === "Enter" || e.code === "Space") menuOK();
@@ -4719,7 +5392,10 @@ export function mountFootballGame({
     } catch {
       list = [];
     }
-    padN = list.length;
+    if (padN !== list.length) {
+      padN = list.length;
+      onGamepadConnectedChange?.(padN);
+    }
     for (const c of C) if (c) c.pad = null;
 
     list.forEach((g, k) => {
@@ -4739,6 +5415,8 @@ export function mountFootballGame({
         opt: B(9),
         u: B(12) || (g.axes[1] || 0) < -0.6,
         d: B(13) || (g.axes[1] || 0) > 0.6,
+        lf: B(14) || (g.axes[0] || 0) < -0.6,
+        rt: B(15) || (g.axes[0] || 0) > 0.6,
       };
       const pr = pv[k] || {};
       const e = (n: keyof PadPrevState) => !!cur[n] && !pr[n];
@@ -4748,20 +5426,36 @@ export function mountFootballGame({
       if (c) c.pad = g;
 
       if (state === "intro") {
-        if (e("o") || e("t") || e("s") || e("x") || e("opt")) toMenu();
+        if (e("o") || e("t") || e("s") || e("x") || e("opt")) {
+          onGamepadMenuInput?.("confirm");
+        }
       } else if (state === "startcut") {
-        if ((e("x") || e("o") || e("opt")) && CUT_START_DUR - cutT > 40) finishStartCutscene();
+        if (e("opt")) pause();
+        else if ((e("x") || e("o")) && CUT_START_DUR - cutT > 40) finishStartCutscene();
       } else if (state === "halftime") {
-        if ((e("x") || e("o") || e("opt")) && CUT_HALF_DUR - cutT > 45) finishHalftimeCutscene();
+        if (e("opt")) pause();
+        else if ((e("x") || e("o")) && CUT_HALF_DUR - cutT > 45) finishHalftimeCutscene();
       } else if (state === "goal") {
-        if ((e("x") || e("o") || e("opt")) && GT - stT > 90) stT = 0;
-      } else if (state === "play" && e("opt")) {
+        if (e("opt")) pause();
+        else if ((e("x") || e("o")) && GT - stT > 90) stT = 0;
+      } else if (isLiveMatch() && e("opt")) {
         pause();
-      } else if (state === "pause" && e("opt")) {
+      } else if (state === "pause" && (e("opt") || e("o"))) {
         resume();
+      } else if (state === "end" && e("o")) {
+        toMenu(true);
+      } else if (state === "menu") {
+        if (e("u")) onGamepadMenuInput?.("up");
+        if (e("d")) onGamepadMenuInput?.("down");
+        if (e("lf")) onGamepadMenuInput?.("left");
+        if (e("rt")) onGamepadMenuInput?.("right");
+        if (e("x") || e("opt")) onGamepadMenuInput?.("confirm");
+        if (e("o")) onGamepadMenuInput?.("back");
+        if (e("l1")) onGamepadMenuInput?.("prevTab");
+        if (e("r1")) onGamepadMenuInput?.("nextTab");
       } else if (isMenu()) {
-        if (e("u")) menuMove(-1);
-        if (e("d")) menuMove(1);
+        if (e("u") || e("lf")) menuMove(-1);
+        if (e("d") || e("rt")) menuMove(1);
         if (e("x") || e("opt")) menuOK();
       } else if ((state === "play" || state === "pens") && c) {
         for (const n of ["o", "t", "s", "x", "l1", "r1", "l2"] as const) {
@@ -4777,8 +5471,7 @@ export function mountFootballGame({
   const onStagePointerDown = () => {
     stageFocused = true;
     audioInit();
-    if (state === "intro") toMenu();
-    else if (state === "startcut" && CUT_START_DUR - cutT > 40) finishStartCutscene();
+    if (state === "startcut" && CUT_START_DUR - cutT > 40) finishStartCutscene();
     else if (state === "halftime" && CUT_HALF_DUR - cutT > 45) finishHalftimeCutscene();
     else if (state === "goal" && GT - stT > 90) stT = 0;
   };
@@ -4828,8 +5521,16 @@ export function mountFootballGame({
     }
     elements.knob.style.transform = `translate(${dx}px,${dy}px)`;
     const f = Math.hypot(dx, dy) / m;
-    tdir.x = f > 0.15 ? dx / m : 0;
-    tdir.y = f > 0.15 ? dy / m : 0;
+    if (f > 0.1) {
+      // Progressive 360° analog speed curve: subtle push walks/dribbles, full push sprints smoothly
+      const mag = Math.pow(clamp((f - 0.1) / 0.9, 0, 1), 1.15);
+      const nl = Math.hypot(dx, dy) || 1;
+      tdir.x = (dx / nl) * mag;
+      tdir.y = (dy / nl) * mag;
+    } else {
+      tdir.x = 0;
+      tdir.y = 0;
+    }
   };
   const onStickDown = (e: PointerEvent) => {
     e.preventDefault();
@@ -4927,6 +5628,7 @@ export function mountFootballGame({
         return m;
       });
       lastP = P;
+      refreshAllCustomActors();
     }
 
     const show = state !== "menu" && state !== "intro";
@@ -4962,6 +5664,10 @@ export function mountFootballGame({
         u.ankleR.rotation.x = -0.05;
         u.head.rotation.y = Math.sin(tm * 1.1 + i) * 0.14;
         u.head.rotation.x = breath * 0.02;
+        const heroCustomEntry = customMixerMap.get(h);
+        if (heroCustomEntry) {
+          updateCustomActorMixer(heroCustomEntry, "idle", dt);
+        }
         const eyeYaw = aimCam - h.rotation.y - u.head.rotation.y;
         const eyePitch = isFocused ? -0.03 + breath * 0.012 : breath * 0.015;
         stepEyeBlinkAndTrack(u, dt, eyeYaw, eyePitch, isFocused ? 0.14 : 0);
@@ -5205,6 +5911,22 @@ export function mountFootballGame({
       // Apply smooth exponential damping to all joints (snappier for tackles/dives/kicks)
       const useFast = p.sl > 0 || p.tk > 0 || (p.gkDive && p.gkDive > 0) || (p.kickAnim && p.kickAnim > 0);
       const k = useFast ? fastDamp : damp;
+      const customEntry = customMixerMap.get(m);
+      if (customEntry) {
+        const desiredState: "idle" | "walk" | "run" | "sprint" | "kick" | "celebrate" =
+          state === "goal" && cel && cel.who === p
+            ? "celebrate"
+            : p.kickAnim && p.kickAnim > 0
+            ? "kick"
+            : sp > 4.2
+            ? "sprint"
+            : sp > 1.8
+            ? "run"
+            : sp > 0.35
+            ? "walk"
+            : "idle";
+        updateCustomActorMixer(customEntry, desiredState, dt);
+      }
       A.bodyY += (tgtBodyY - A.bodyY) * k;
       A.bodyRX += (tgtBodyRX - A.bodyRX) * k;
       A.bodyRZ += (tgtBodyRZ - A.bodyRZ) * k;
@@ -5284,8 +6006,10 @@ export function mountFootballGame({
         const pz = (c.p.y - GY) * S;
         r.position.set(px, 0.04, pz);
         r.rotation.y = Math.atan2(c.p.dx, c.p.dy);
-        cur.position.set(px, 4.72 * hMul + Math.sin(tm * 5.2) * 0.12, pz);
-        cur.quaternion.copy(cam.quaternion);
+        const markerScale = cameraMode === "classic" ? 1.48 : cameraMode === "wide" ? 1.2 : 1.0;
+        cur.scale.setScalar(markerScale);
+        cur.position.set(px, 4.95 * hMul + Math.sin(tm * 5.2) * 0.14, pz);
+        cur.rotation.set(Math.PI, tm * 1.4, 0);
       }
     });
 
@@ -5625,21 +6349,37 @@ export function mountFootballGame({
     } else {
       cx += (bx * 0.88 - cx) * 0.08;
       cz += (bz * 0.54 - cz) * 0.075;
-      const boxZoom = clamp(1 - Math.min(ball.x, W - ball.x) / 480, 0, 1);
+      const boxZoom = clamp(1 - Math.min(ball.x, W - ball.x) / 740, 0, 1);
+      const shotBoost = ball.fire > 0 ? 1 : 0;
+      const attSide = ball.x > W / 2 ? 1 : -1;
 
-      let px = cx;
-      let py = 49 - boxZoom * 7.5;
-      let pz = 116 + cz * 0.68 - boxZoom * 12;
-      let lx = cx + clamp(ball.vx * 1.1, -15, 15);
-      let ly = 0.5;
-      let lz = cz * 0.74 - 4.5;
-      desiredFov = baseFov + (cameraMode === "dynamic" ? 1.5 - boxZoom * 2.5 + (ball.fire > 0 ? 4 : 0) : 0);
+      // Dynamic Broadcast Stadium Camera: elevated sideline view that smoothly zooms & angles inside the box
+      let px = cx + attSide * boxZoom * 9.5;
+      let py = 54 - boxZoom * 10.5;
+      let pz = 132 + cz * 0.66 - boxZoom * 16;
+      let lx = cx + clamp(ball.vx * 1.35, -18, 18) + attSide * boxZoom * 6.0;
+      let ly = 0.6 + boxZoom * 0.8;
+      let lz = cz * 0.72 - 4.8;
+      desiredFov =
+        baseFov +
+        (cameraMode === "dynamic" ? 2.5 - boxZoom * 3.0 + shotBoost * 4.5 : 0);
 
-      if (cameraMode === "wide") {
-        // Elevated broadcast camera revealing the full pitch with gentle ball tracking
+      if (cameraMode === "classic") {
+        // Classic elevated overhead broadcast camera framing the expanded full pitch with smooth ball tracking
+        const targetX = clamp(cx * 0.28, -32, 32);
+        const targetZ = clamp(cz * 0.22, -16, 16);
+        px = targetX;
+        py = 134;
+        pz = 160 + targetZ;
+        lx = targetX * 0.45;
+        ly = 0;
+        lz = targetZ * 0.3;
+        desiredFov = baseFov + 4;
+      } else if (cameraMode === "wide") {
+        // Elevated broadcast camera revealing the full expanded pitch with gentle ball tracking
         px = cx * 0.52;
-        py = 76 - boxZoom * 4;
-        pz = 148 + cz * 0.45;
+        py = 104 - boxZoom * 5;
+        pz = 212 + cz * 0.45;
         lx = cx * 0.42;
         ly = 0;
         lz = cz * 0.36;
@@ -5743,7 +6483,14 @@ export function mountFootballGame({
         }
         camTargetPos.set(px, py, pz);
         camTargetLook.set(lx, ly, lz);
-        const lerpRate = state === "goal" ? 0.1 : cameraMode === "chase" ? 0.11 : 0.095;
+        const lerpRate =
+          state === "goal"
+            ? 0.1
+            : cameraMode === "classic"
+            ? 0.075
+            : cameraMode === "chase"
+            ? 0.11
+            : 0.095;
         cam.position.lerp(camTargetPos, lerpRate);
         camLook.lerp(camTargetLook, lerpRate);
         cam.lookAt(camLook);
@@ -5849,15 +6596,15 @@ export function mountFootballGame({
     if (live) {
       setScore(elements.s0, score[0]);
       setScore(elements.s1, score[1]);
-      const gs = Math.min(5400, Math.floor((clock / LEN) * 5400));
+      const gs = Math.min(5400, Math.floor((clock / matchLen) * 5400));
       const mm = Math.floor(gs / 60);
       const ss = gs % 60;
       elements.clk.textContent = mm + ":" + (ss < 10 ? "0" : "") + ss;
       elements.ttl.textContent = pp
-        ? "Emirates Stadium · ركلات الترجيح"
+        ? "PRO FOOTBALL · ركلات الترجيح"
         : state === "halftime"
-        ? "Emirates Stadium · استراحة ما بين الشوطين"
-        : "Emirates Stadium · " + (clock < LEN / 2 ? "الشوط الأول" : "الشوط الثاني");
+        ? "PRO FOOTBALL · استراحة ما بين الشوطين"
+        : "PRO FOOTBALL · " + (clock < matchLen / 2 ? "الشوط الأول" : "الشوط الثاني");
       elements.pe0.textContent = pp && pen ? "(" + pen.sc[0] + ")" : "";
       elements.pe1.textContent = pp && pen ? "(" + pen.sc[1] + ")" : "";
 
@@ -5972,16 +6719,24 @@ export function mountFootballGame({
   }
 
   setup();
-  let lastEmittedState: GameState | null = null;
   let lastEmittedHasBall: boolean | null = null;
   let lastEmittedPlayerKey = "";
   let acc = 0;
   let lt = performance.now();
+  let fpsFrames = 0;
+  let fpsLastT = performance.now();
 
   const loop = (t: number) => {
     if (destroyed) return;
     rafId = requestAnimationFrame(loop);
     try {
+      fpsFrames++;
+      if (t - fpsLastT >= 500) {
+        const measuredFps = Math.round((fpsFrames * 1000) / (t - fpsLastT));
+        fpsFrames = 0;
+        fpsLastT = t;
+        onFpsUpdate?.(measuredFps);
+      }
       pollPads();
       acc += Math.min(100, t - lt);
       lt = t;
@@ -6016,7 +6771,7 @@ export function mountFootballGame({
   };
   rafId = requestAnimationFrame(loop);
 
-  const CAM_ORDER: CameraMode[] = ["dynamic", "chase", "wide"];
+  const CAM_ORDER: CameraMode[] = ["dynamic", "classic", "chase", "wide"];
   function setCameraMode(next: CameraMode) {
     cameraMode = next;
     onCameraModeChange?.(cameraMode);
@@ -6027,10 +6782,332 @@ export function mountFootballGame({
     return next;
   }
 
+  /* ---------- Custom 3D Assets (GLB/GLTF/FBX/PNG/JPG) ---------- */
+  const customTextures = new Map<TextureTarget, THREE.Texture>();
+  const customFaceMatMap = new Map<0 | 1, THREE.MeshPhysicalMaterial>();
+  const customPlayerTemplates: Partial<
+    Record<PlayerModelSlot, { root: THREE.Group; animations: THREE.AnimationClip[] }>
+  > = {};
+  let customAnimClips: THREE.AnimationClip[] = [];
+  let overrideAnimClipName: string | null = null;
+
+  interface CustomMixerEntry {
+    mixer: THREE.AnimationMixer;
+    root: THREE.Group;
+    clips: THREE.AnimationClip[];
+    actions: Map<string, THREE.AnimationAction>;
+    activeAction: THREE.AnimationAction | null;
+    activeState: string;
+  }
+  const customMixerMap = new Map<THREE.Group, CustomMixerEntry>();
+
+  function getActionForClip(entry: CustomMixerEntry, clip: THREE.AnimationClip) {
+    let act = entry.actions.get(clip.name);
+    if (!act) {
+      act = entry.mixer.clipAction(clip);
+      entry.actions.set(clip.name, act);
+    }
+    return act;
+  }
+
+  function updateCustomActorMixer(
+    entry: CustomMixerEntry,
+    desiredState: "idle" | "walk" | "run" | "sprint" | "kick" | "celebrate",
+    dt: number
+  ) {
+    const allClips = customAnimClips.length
+      ? [...customAnimClips, ...entry.clips]
+      : entry.clips;
+    if (!allClips.length) return;
+    let targetClip: THREE.AnimationClip | null = null;
+    if (overrideAnimClipName) {
+      targetClip = allClips.find((c) => c.name === overrideAnimClipName) ?? null;
+    }
+    if (!targetClip) {
+      targetClip = matchClipForState(allClips, desiredState);
+    }
+    if (targetClip) {
+      const stateKey = overrideAnimClipName ? `ovr:${targetClip.name}` : desiredState;
+      if (entry.activeState !== stateKey) {
+        const nextAct = getActionForClip(entry, targetClip);
+        nextAct.reset().setEffectiveWeight(1).fadeIn(0.18).play();
+        if (entry.activeAction && entry.activeAction !== nextAct) {
+          entry.activeAction.fadeOut(0.18);
+        }
+        entry.activeAction = nextAct;
+        entry.activeState = stateKey;
+      }
+    }
+    entry.mixer.update(dt);
+  }
+
+  function clearCustomModelFromGroup(g: THREE.Group) {
+    const entry = customMixerMap.get(g);
+    if (entry) {
+      entry.mixer.stopAllAction();
+      entry.mixer.uncacheRoot(entry.root);
+      customMixerMap.delete(g);
+    }
+    const toRemove = g.children.filter((c) => c.userData.__customModel);
+    for (const c of toRemove) {
+      g.remove(c);
+    }
+    for (const child of g.children) {
+      if (child.userData.__hiddenByCustomModel) {
+        child.visible = true;
+        delete child.userData.__hiddenByCustomModel;
+      }
+    }
+  }
+
+  function attachCustomModelToGroup(
+    g: THREE.Group,
+    template: { root: THREE.Group; animations: THREE.AnimationClip[] }
+  ) {
+    clearCustomModelFromGroup(g);
+    for (const child of g.children) {
+      const isShadowCircle =
+        child instanceof THREE.Mesh &&
+        child.geometry instanceof THREE.CircleGeometry &&
+        Math.abs(child.position.y - 0.03) < 0.02;
+      if (!isShadowCircle && child.visible) {
+        child.visible = false;
+        child.userData.__hiddenByCustomModel = true;
+      }
+    }
+    const cloned = SkeletonUtils.clone(template.root) as THREE.Group;
+    const normalized = normalizePlayerModel(cloned, 4.35, !isSoftwareGl);
+    normalized.userData.__customModel = true;
+    g.add(normalized);
+
+    const mixer = new THREE.AnimationMixer(normalized);
+    customMixerMap.set(g, {
+      mixer,
+      root: normalized,
+      clips: template.animations,
+      actions: new Map(),
+      activeAction: null,
+      activeState: "",
+    });
+  }
+
+  function getActorSlot(team: number, isGk: boolean): PlayerModelSlot {
+    if (isGk) return "gk";
+    return team === 0 ? "home" : "away";
+  }
+
+  function refreshAllCustomActors() {
+    P.forEach((p, i) => {
+      const m = ms[i];
+      if (!m) return;
+      const slot = getActorSlot(p.team, p.role === "gk");
+      const tmpl = customPlayerTemplates[slot];
+      if (tmpl) attachCustomModelToGroup(m, tmpl);
+      else clearCustomModelFromGroup(m);
+    });
+    heroes.forEach((h, i) => {
+      const team = EF2027_HEROES[i]?.team ?? 0;
+      const slot: PlayerModelSlot = team === 0 ? "home" : "away";
+      const tmpl = customPlayerTemplates[slot];
+      if (tmpl) attachCustomModelToGroup(h, tmpl);
+      else clearCustomModelFromGroup(h);
+    });
+  }
+
+  function applyFaceTextureToActors(team: 0 | 1, tex: THREE.Texture | null) {
+    const applyOnGroup = (g: THREE.Group, isTeam: boolean) => {
+      if (!isTeam) return;
+      const u = g.userData as RigUserData | undefined;
+      const head = u?.head;
+      if (!head) return;
+      head.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const orig = mesh.userData.__origFaceMat as THREE.Material | undefined;
+        if (mesh.position.z === 0 && Math.abs(mesh.position.y - 0.02) < 0.03) {
+          if (!orig) mesh.userData.__origFaceMat = mesh.material;
+          if (tex) {
+            let mat = customFaceMatMap.get(team);
+            if (!mat) {
+              mat = new THREE.MeshPhysicalMaterial({
+                map: tex,
+                roughness: 0.72,
+                metalness: 0.02,
+                clearcoat: 0.12,
+                clearcoatRoughness: 0.6,
+              });
+              customFaceMatMap.set(team, mat);
+            } else {
+              mat.map = tex;
+              mat.needsUpdate = true;
+            }
+            mesh.material = mat;
+          } else if (mesh.userData.__origFaceMat) {
+            mesh.material = mesh.userData.__origFaceMat as THREE.Material;
+          }
+        }
+      });
+    };
+    P.forEach((p, i) => {
+      const m = ms[i];
+      if (m) applyOnGroup(m, p.team === team);
+    });
+    heroes.forEach((h, i) => {
+      applyOnGroup(h, (EF2027_HEROES[i]?.team ?? 0) === team);
+    });
+  }
+
+  async function applyCustomTexture(target: TextureTarget, url: string | null) {
+    const prev = customTextures.get(target);
+    if (!url) {
+      if (prev) {
+        prev.dispose();
+        customTextures.delete(target);
+      }
+      if (target === "grass") {
+        pitchMat.map = origPitchMap;
+        pitchMat.needsUpdate = true;
+        showAlert("تمت استعادة عشب الملعب الأصلي", "info", 1400);
+      } else if (target === "kit_home") {
+        kitMats[0].map = texSet.kitHomeMap;
+        kitMats[0].needsUpdate = true;
+        showAlert("تمت استعادة طقم الفريق الأول الأصلي", "info", 1400);
+      } else if (target === "kit_away") {
+        kitMats[1].map = texSet.kitAwayMap;
+        kitMats[1].needsUpdate = true;
+        showAlert("تمت استعادة طقم الفريق الثاني الأصلي", "info", 1400);
+      } else if (target === "face_home") {
+        applyFaceTextureToActors(0, null);
+        showAlert("تمت استعادة وجوه الفريق الأول الأصلية", "info", 1400);
+      } else if (target === "face_away") {
+        applyFaceTextureToActors(1, null);
+        showAlert("تمت استعادة وجوه الفريق الثاني الأصلية", "info", 1400);
+      }
+      return;
+    }
+
+    const repeat: [number, number] | undefined =
+      target === "grass" ? [6, 4] : undefined;
+    const tex = await loadSRGBTexture(url, repeat, maxAniso);
+    if (prev) prev.dispose();
+    customTextures.set(target, tex);
+
+    if (target === "grass") {
+      pitchMat.map = tex;
+      pitchMat.needsUpdate = true;
+      showAlert("تم تطبيق خامة العشب المخصصة!", "info", 1700);
+    } else if (target === "kit_home") {
+      kitMats[0].map = tex;
+      kitMats[0].needsUpdate = true;
+      showAlert("تم تطبيق طقم الفريق الأول المخصص!", "info", 1700);
+    } else if (target === "kit_away") {
+      kitMats[1].map = tex;
+      kitMats[1].needsUpdate = true;
+      showAlert("تم تطبيق طقم الفريق الثاني المخصص!", "info", 1700);
+    } else if (target === "face_home") {
+      applyFaceTextureToActors(0, tex);
+      showAlert("تم تطبيق خامة وجه الفريق الأول!", "info", 1700);
+    } else if (target === "face_away") {
+      applyFaceTextureToActors(1, tex);
+      showAlert("تم تطبيق خامة وجه الفريق الثاني!", "info", 1700);
+    }
+  }
+
+  async function applyCustomStadium(
+    url: string | null,
+    scale = 1,
+    yOffset = -0.35
+  ) {
+    if (!url) {
+      if (customStadiumGroup) {
+        sc.remove(customStadiumGroup);
+        customStadiumGroup = null;
+      }
+      if (customStadiumTemplate) {
+        disposeObject3D(customStadiumTemplate);
+        customStadiumTemplate = null;
+      }
+      customStadiumRawUrl = null;
+      for (const obj of builtInStadiumObjects) obj.visible = true;
+      showAlert("تمت استعادة الملعب الأصلي", "info", 1500);
+      return;
+    }
+
+    if (url !== customStadiumRawUrl || !customStadiumTemplate) {
+      const loaded = await loadGLTFModel(url);
+      if (customStadiumTemplate) disposeObject3D(customStadiumTemplate);
+      customStadiumTemplate = loaded.root;
+      customStadiumRawUrl = url;
+    }
+
+    if (customStadiumGroup) {
+      sc.remove(customStadiumGroup);
+      customStadiumGroup = null;
+    }
+    const clone = customStadiumTemplate.clone(true);
+    customStadiumGroup = normalizeStadiumModel(clone, 348, scale, yOffset);
+    sc.add(customStadiumGroup);
+    for (const obj of builtInStadiumObjects) obj.visible = false;
+    showAlert("تم تحميل الملعب ثلاثي الأبعاد بنجاح!", "info", 1900);
+  }
+
+  async function applyCustomPlayer(
+    slot: PlayerModelSlot,
+    url: string | null
+  ): Promise<string[]> {
+    const prev = customPlayerTemplates[slot];
+    if (!url) {
+      delete customPlayerTemplates[slot];
+      refreshAllCustomActors();
+      if (prev) disposeObject3D(prev.root);
+      showAlert("تمت استعادة مجسم اللاعب الأصلي", "info", 1400);
+      return [];
+    }
+    const loaded = await loadGLTFModel(url);
+    customPlayerTemplates[slot] = {
+      root: loaded.root,
+      animations: loaded.animations,
+    };
+    refreshAllCustomActors();
+    if (prev) disposeObject3D(prev.root);
+    const label = slot === "home" ? "الفريق الأول" : slot === "away" ? "الفريق الثاني" : "الحارس";
+    showAlert(`تم تطبيق مجسم 3D لـ ${label}!`, "info", 1900);
+    return loaded.animations.map((c) => c.name);
+  }
+
+  async function applyCustomAnimations(
+    url: string,
+    fileName: string
+  ): Promise<string[]> {
+    const res = await loadFBXOrGLBAnimations(url, fileName);
+    if (res.clips.length > 0) {
+      const existingNames = new Set(res.clips.map((c) => c.name));
+      customAnimClips = [
+        ...customAnimClips.filter((c) => !existingNames.has(c.name)),
+        ...res.clips,
+      ];
+      showAlert(`تم استيراد ${res.clips.length} حركة أنيميشن!`, "info", 1800);
+    }
+    return customAnimClips.map((c) => c.name);
+  }
+
+  function playCustomAnimation(clipName: string) {
+    overrideAnimClipName = clipName || null;
+  }
+
+  function clearCustomAnimations() {
+    customAnimClips = [];
+    overrideAnimClipName = null;
+  }
+
   return {
     startMatch: (m: GameMode) => {
       stageFocused = true;
       startMatch(m);
+    },
+    startPenOnly: (m: GameMode) => {
+      stageFocused = true;
+      startPenOnly(m);
     },
     toMenu: () => {
       stageFocused = true;
@@ -6045,8 +7122,71 @@ export function mountFootballGame({
     },
     cycleCamera,
     setCameraMode,
+    toggleTimeOfDay,
+    setTimeOfDay: (next: TimeOfDay) => applyTimeOfDay(next),
+    setDifficulty: (next: DifficultyLevel) => {
+      diff = next;
+    },
+    getDifficulty: () => diff,
+    setMatchDuration: (seconds: number) => {
+      matchLen = Math.max(30, Math.min(600, seconds));
+    },
+    setFormation: (team: 0 | 1, formation: FormationId) => {
+      if (team === 0) homeFormation = formation;
+      else awayFormation = formation;
+      if (state === "menu" || state === "intro") setup();
+    },
+    setTeams: (homeId: TeamPresetId, awayId: TeamPresetId) => {
+      homeTeamId = homeId;
+      awayTeamId = awayId;
+      setNames(mode);
+    },
+    setGraphicsQuality: (q: GraphicsQuality) => applyGraphicsQuality(q),
+    setShadowsEnabled: (on: boolean) => applyShadowsEnabled(on),
+    setControlScheme: (scheme: ControlScheme) => {
+      controlScheme = scheme;
+    },
+    makeSubstitution,
+    toggleMute: () => {
+      toggleMute();
+    },
+    applyCustomTexture,
+    applyCustomStadium,
+    applyCustomPlayer,
+    applyCustomAnimations,
+    playCustomAnimation,
+    clearCustomAnimations,
     destroy: () => {
+      customTextures.forEach((t) => t.dispose());
+      customTextures.clear();
+      customFaceMatMap.forEach((m) => m.dispose());
+      customFaceMatMap.clear();
+      if (customStadiumGroup) {
+        sc.remove(customStadiumGroup);
+        customStadiumGroup = null;
+      }
+      if (customStadiumTemplate) {
+        disposeObject3D(customStadiumTemplate);
+        customStadiumTemplate = null;
+      }
+      customMixerMap.forEach((entry) => {
+        entry.mixer.stopAllAction();
+        entry.mixer.uncacheRoot(entry.root);
+      });
+      customMixerMap.clear();
+      Object.values(customPlayerTemplates).forEach((t) => {
+        if (t) disposeObject3D(t.root);
+      });
       destroyed = true;
+      if (alertTimer) {
+        window.clearTimeout(alertTimer);
+        alertTimer = 0;
+      }
+      try {
+        window.speechSynthesis?.cancel();
+      } catch {
+        // Ignore
+      }
       if (halfWhistleTimer) {
         window.clearTimeout(halfWhistleTimer);
         halfWhistleTimer = 0;
@@ -6139,6 +7279,7 @@ export function mountFootballGame({
       shortsTexAway.dispose();
       sockTexHome.dispose();
       sockTexAway.dispose();
+      refBootTex.dispose();
       siuuuAudio.pause();
       uefaAudio.pause();
       toggleAudio.pause();

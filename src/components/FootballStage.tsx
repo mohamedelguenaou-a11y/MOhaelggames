@@ -1,4 +1,4 @@
-import { Camera, Gamepad2, Home, Maximize2, Minimize2, Pause } from "lucide-react";
+import { Box, Camera, Gamepad2, Home, Maximize2, Minimize2, Moon, Pause, Sun } from "lucide-react";
 import {
   forwardRef,
   useEffect,
@@ -10,14 +10,27 @@ import {
   CameraMode,
   FootballController,
   GameState,
+  GamepadMenuInput,
+  MatchAlert,
+  TimeOfDay,
   mountFootballGame,
 } from "../game/mountFootballGame";
-import { MatchRecord } from "../types/game";
+import {
+  ControlScheme,
+  FormationId,
+  GraphicsQuality,
+  TeamPresetId,
+} from "../game/proFootballConfig";
+import { DifficultyLevel, MatchRecord, SiteStats } from "../types/game";
 import { useGameFullscreen } from "../utils/useGameFullscreen";
+import { AssetStudioModal } from "./AssetStudioModal";
+import { EfootballMenu } from "./EfootballMenu";
+import { OpeningScreen } from "./OpeningScreen";
 import { RotateLandscapeHint } from "./RotateLandscapeHint";
 import { SpotifyMenuPlayer } from "./SpotifyMenuPlayer";
 
 interface FootballStageProps {
+  stats: SiteStats;
   onMatchComplete: (record: Omit<MatchRecord, "id" | "playedAt">) => void;
 }
 
@@ -27,7 +40,7 @@ export interface FootballStageHandle {
 }
 
 export const FootballStage = forwardRef<FootballStageHandle, FootballStageProps>(
-  function FootballStage({ onMatchComplete }, ref) {
+  function FootballStage({ stats, onMatchComplete }, ref) {
     const stageRef = useRef<HTMLDivElement>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
     const radarRef = useRef<HTMLCanvasElement>(null);
@@ -81,7 +94,25 @@ export const FootballStage = forwardRef<FootballStageHandle, FootballStageProps>
     });
     const [forceTouchPad, setForceTouchPad] = useState<boolean | null>(null);
     const [gameState, setGameState] = useState<GameState>("intro");
+    const [difficulty, setDifficulty] = useState<DifficultyLevel>(1);
+    const [homeTeamId, setHomeTeamId] = useState<TeamPresetId>("nova");
+    const [awayTeamId, setAwayTeamId] = useState<TeamPresetId>("metro");
+    const [homeFormation, setHomeFormation] = useState<FormationId>("4-4-2");
+    const [matchDuration, setMatchDuration] = useState<number>(120);
+    const [graphicsQuality, setGraphicsQuality] = useState<GraphicsQuality>("high");
+    const [shadowsEnabled, setShadowsEnabled] = useState<boolean>(true);
+    const [showFps, setShowFps] = useState<boolean>(false);
+    const [fps, setFps] = useState<number>(60);
+    const [controlScheme, setControlScheme] = useState<ControlScheme>("classic");
+    const [gamepadCount, setGamepadCount] = useState<number>(0);
+    const [menuPadSignal, setMenuPadSignal] = useState<{
+      seq: number;
+      action: GamepadMenuInput;
+    } | null>(null);
     const [cameraMode, setCameraMode] = useState<CameraMode>("dynamic");
+    const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("night");
+    const [matchAlert, setMatchAlert] = useState<MatchAlert | null>(null);
+    const [studioOpen, setStudioOpen] = useState(false);
     const [isMuted, setIsMuted] = useState(false);
     const [touchHasBall, setTouchHasBall] = useState(false);
     const [activePlayer, setActivePlayer] = useState<{
@@ -92,6 +123,7 @@ export const FootballStage = forwardRef<FootballStageHandle, FootballStageProps>
 
     const CAM_LABELS: Record<CameraMode, string> = {
       dynamic: "3D ديناميكية",
+      classic: "كلاسيك (شامل)",
       chase: "3D خلف اللاعب",
       wide: "واسعة",
     };
@@ -208,11 +240,23 @@ export const FootballStage = forwardRef<FootballStageHandle, FootballStageProps>
         },
         onMatchComplete: (record) => callbackRef.current(record),
         onWebglError: (msg) => setWebglError(msg),
-        onStateChange: (next) => setGameState(next),
+        onStateChange: (next) => {
+          setGameState(next);
+          if (next === "menu" || next === "intro") {
+            setMatchAlert(null);
+            setActivePlayer(null);
+          }
+        },
         onMuteChange: (muted) => setIsMuted(muted),
         onTouchContextChange: (hasBall) => setTouchHasBall(hasBall),
         onActivePlayerChange: (info) => setActivePlayer(info),
         onCameraModeChange: (nextCam) => setCameraMode(nextCam),
+        onTimeOfDayChange: (nextTod) => setTimeOfDay(nextTod),
+        onMatchAlert: (alert) => setMatchAlert(alert),
+        onFpsUpdate: (val) => setFps(val),
+        onGamepadConnectedChange: (cnt) => setGamepadCount(cnt),
+        onGamepadMenuInput: (action) =>
+          setMenuPadSignal((prev) => ({ seq: (prev?.seq || 0) + 1, action })),
       });
 
       controllerRef.current = ctrl;
@@ -299,9 +343,112 @@ export const FootballStage = forwardRef<FootballStageHandle, FootballStageProps>
                 </div>
 
                 <div className="mf-ban" ref={banRef} />
+                {matchAlert && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className={`pointer-events-none absolute left-1/2 top-[76px] z-12 -translate-x-1/2 rounded-full border px-4 py-1 font-display text-xs font-extrabold tracking-wide shadow-xl sm:text-sm ${
+                      matchAlert.tone === "goal"
+                        ? "border-[#ffd23f] bg-[#16280f]/92 text-[#ffd23f]"
+                        : matchAlert.tone === "card"
+                        ? "border-[#facc15] bg-[#3b2f06]/92 text-[#fef08a]"
+                        : matchAlert.tone === "save"
+                        ? "border-[#38bdf8] bg-[#072138]/92 text-[#bae6fd]"
+                        : "border-white/30 bg-[#08121f]/90 text-[#f8fafc]"
+                    }`}
+                  >
+                    {matchAlert.text}
+                  </div>
+                )}
                 <div className="mf-menu" ref={menuRef} />
+                {gameState === "intro" && (
+                  <OpeningScreen
+                    isMuted={isMuted}
+                    gamepadSignal={menuPadSignal}
+                    onToggleMute={() => controllerRef.current?.toggleMute()}
+                    onStart={() => controllerRef.current?.toMenu()}
+                  />
+                )}
+                {gameState === "menu" && (
+                  <EfootballMenu
+                    stats={stats}
+                    difficulty={difficulty}
+                    cameraMode={cameraMode}
+                    timeOfDay={timeOfDay}
+                    isMuted={isMuted}
+                    touchControlsEnabled={touchControlsEnabled}
+                    homeTeamId={homeTeamId}
+                    awayTeamId={awayTeamId}
+                    homeFormation={homeFormation}
+                    matchDuration={matchDuration}
+                    graphicsQuality={graphicsQuality}
+                    shadowsEnabled={shadowsEnabled}
+                    showFps={showFps}
+                    controlScheme={controlScheme}
+                    gamepadSignal={menuPadSignal}
+                    gamepadCount={gamepadCount}
+                    onStartMatch={(m) => controllerRef.current?.startMatch(m)}
+                    onStartPenOnly={(m) => controllerRef.current?.startPenOnly(m)}
+                    onSetDifficulty={(d) => {
+                      setDifficulty(d);
+                      controllerRef.current?.setDifficulty(d);
+                    }}
+                    onSelectHomeTeam={(id) => {
+                      setHomeTeamId(id);
+                      controllerRef.current?.setTeams(id, awayTeamId);
+                    }}
+                    onSelectAwayTeam={(id) => {
+                      setAwayTeamId(id);
+                      controllerRef.current?.setTeams(homeTeamId, id);
+                    }}
+                    onSelectFormation={(f) => {
+                      setHomeFormation(f);
+                      controllerRef.current?.setFormation(0, f);
+                    }}
+                    onSetMatchDuration={(sec) => {
+                      setMatchDuration(sec);
+                      controllerRef.current?.setMatchDuration(sec);
+                    }}
+                    onSetGraphicsQuality={(q) => {
+                      setGraphicsQuality(q);
+                      controllerRef.current?.setGraphicsQuality(q);
+                    }}
+                    onToggleShadows={() => {
+                      const next = !shadowsEnabled;
+                      setShadowsEnabled(next);
+                      controllerRef.current?.setShadowsEnabled(next);
+                    }}
+                    onToggleShowFps={() => setShowFps((prev) => !prev)}
+                    onSetControlScheme={(scheme) => {
+                      setControlScheme(scheme);
+                      controllerRef.current?.setControlScheme(scheme);
+                    }}
+                    onCycleCamera={() => controllerRef.current?.cycleCamera()}
+                    onToggleTimeOfDay={() => controllerRef.current?.toggleTimeOfDay()}
+                    onToggleMute={() => controllerRef.current?.toggleMute()}
+                    onToggleTouchControls={() =>
+                      setForceTouchPad(!touchControlsEnabled)
+                    }
+                    onToggleFullscreen={() => {
+                      void handleToggleFullscreen();
+                    }}
+                    onOpenAssetStudio={() => setStudioOpen(true)}
+                  />
+                )}
+                {showFps && isLiveMatch && (
+                  <div
+                    dir="ltr"
+                    className="pointer-events-none absolute right-[10px] bottom-[10px] z-12 rounded-md border border-white/20 bg-[#08121f]/85 px-2 py-0.5 font-mono text-[11px] font-bold text-[#1EE3B6]"
+                  >
+                    {fps} FPS
+                  </div>
+                )}
                 <div className="mf-hint" ref={hintRef} />
-                <button type="button" className="mf-snd" ref={sndRef}>
+                <button
+                  type="button"
+                  className={`mf-snd ${gameState === "menu" || gameState === "intro" ? "hidden" : ""}`}
+                  ref={sndRef}
+                >
                   🔊
                 </button>
                 {activePlayer &&
@@ -329,12 +476,30 @@ export const FootballStage = forwardRef<FootballStageHandle, FootballStageProps>
                   )}
                 <div className="mf-pad" ref={padRef} />
 
+                {gameState !== "menu" && gameState !== "intro" && (
                 <div
                   className="fc-top-actions"
                   onPointerDown={(e) => e.stopPropagation()}
                   onTouchStart={(e) => e.stopPropagation()}
                   onMouseDown={(e) => e.stopPropagation()}
                 >
+                  <button
+                    type="button"
+                    className="fc-top-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      controllerRef.current?.toggleTimeOfDay();
+                    }}
+                    aria-label={timeOfDay === "night" ? "التبديل إلى الإضاءة النهارية" : "التبديل إلى الإضاءة الليلية"}
+                    title="تبديل إضاءة الملعب ليل/نهار (N)"
+                  >
+                    {timeOfDay === "night" ? (
+                      <Sun className="h-3.5 w-3.5 text-[#FFD23F]" aria-hidden="true" />
+                    ) : (
+                      <Moon className="h-3.5 w-3.5 text-[#BAE6FD]" aria-hidden="true" />
+                    )}
+                    <span className="hidden sm:inline">{timeOfDay === "night" ? "نهار" : "ليل"}</span>
+                  </button>
                   {isLiveMatch && (
                     <button
                       type="button"
@@ -350,7 +515,9 @@ export const FootballStage = forwardRef<FootballStageHandle, FootballStageProps>
                       <span>{CAM_LABELS[cameraMode]}</span>
                     </button>
                   )}
-                  {showTouchOverlay && gameState === "play" && (
+                  {(isLiveMatch ||
+                    gameState === "startcut" ||
+                    gameState === "halftime") && (
                     <button
                       type="button"
                       className="fc-top-btn"
@@ -359,11 +526,25 @@ export const FootballStage = forwardRef<FootballStageHandle, FootballStageProps>
                         controllerRef.current?.pause();
                       }}
                       aria-label="إيقاف مؤقت"
+                      title="إيقاف مؤقت (Esc / P)"
                     >
                       <Pause className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>إيقاف</span>
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className="fc-top-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      controllerRef.current?.toMenu();
+                    }}
+                    aria-label="العودة للقائمة الرئيسية"
+                    title="العودة للقائمة الرئيسية"
+                  >
+                    <Home className="h-3.5 w-3.5 text-[#1EE3B6]" aria-hidden="true" />
+                    <span className="hidden sm:inline">القائمة</span>
+                  </button>
                   <button
                     type="button"
                     className="fc-top-btn"
@@ -384,6 +565,7 @@ export const FootballStage = forwardRef<FootballStageHandle, FootballStageProps>
                     )}
                   </button>
                 </div>
+                )}
 
                 {/* FC Mobile On-Screen Touch Controls (Auto-active on mobile/touch screens during matches) */}
                 <div
@@ -474,6 +656,26 @@ export const FootballStage = forwardRef<FootballStageHandle, FootballStageProps>
               <Camera className="h-3.5 w-3.5 text-[#FFD23F]" aria-hidden="true" />
               <span>كاميرا: {CAM_LABELS[cameraMode]}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => controllerRef.current?.toggleTimeOfDay()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#1A2820] px-3 py-1.5 font-semibold text-[#F3F7F4] hover:bg-[#223429] transition-colors cursor-pointer"
+            >
+              {timeOfDay === "night" ? (
+                <Sun className="h-3.5 w-3.5 text-[#FFD23F]" aria-hidden="true" />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-[#BAE6FD]" aria-hidden="true" />
+              )}
+              <span>الأجواء: {timeOfDay === "night" ? "ليلي" : "نهاري"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1EE3B6]/35 bg-[#122720] px-3 py-1.5 font-semibold text-[#9AF5DF] hover:bg-[#19352C] transition-colors cursor-pointer"
+            >
+              <Box className="h-3.5 w-3.5 text-[#1EE3B6]" aria-hidden="true" />
+              <span>الأصول 3D</span>
+            </button>
             <SpotifyMenuPlayer
               inMenu={
                 gameState === "intro" ||
@@ -486,11 +688,34 @@ export const FootballStage = forwardRef<FootballStageHandle, FootballStageProps>
           </div>
 
           <p className="text-xs text-[#91A599]">
-            اختصارات سريعة: <span className="font-mono text-[#F3F7F4]">C</span> تبديل الكاميرا 3D ·{" "}
-            <span className="font-mono text-[#F3F7F4]">P / Esc</span> إيقاف ·{" "}
-            <span className="font-mono text-[#F3F7F4]">M</span> كتم الصوت
+            اختصارات ({controlScheme === "pes2021" ? "PES 2021" : "كلاسيك"}):{" "}
+            {controlScheme === "pes2021" ? (
+              <>
+                <span className="font-mono text-[#F3F7F4]">J</span> تسديد ·{" "}
+                <span className="font-mono text-[#F3F7F4]">K</span> تمرير ·{" "}
+                <span className="font-mono text-[#F3F7F4]">L</span> بينية ·{" "}
+                <span className="font-mono text-[#F3F7F4]">Space</span> تبديل ·{" "}
+              </>
+            ) : (
+              <>
+                <span className="font-mono text-[#F3F7F4]">J</span> تمرير ·{" "}
+                <span className="font-mono text-[#F3F7F4]">K</span> تسديد ·{" "}
+                <span className="font-mono text-[#F3F7F4]">L</span> عرضية/زحلقة ·{" "}
+                <span className="font-mono text-[#F3F7F4]">Q</span> تبديل ·{" "}
+              </>
+            )}
+            <span className="font-mono text-[#F3F7F4]">Shift</span> ركض ·{" "}
+            <span className="font-mono text-[#F3F7F4]">C</span> الكاميرا ·{" "}
+            <span className="font-mono text-[#F3F7F4]">N</span> ليل/نهار ·{" "}
+            <span className="font-mono text-[#F3F7F4]">M</span> الصوت
           </p>
         </div>
+
+        <AssetStudioModal
+          open={studioOpen}
+          onClose={() => setStudioOpen(false)}
+          controller={controllerRef.current}
+        />
       </div>
     );
   }
